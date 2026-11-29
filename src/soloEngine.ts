@@ -638,7 +638,8 @@ export class SoloEngine {
 
     if (me !== G.human) {
       this.onVisualEvent({ type: "thinking", seat: me });
-      void this.waitPauseAware(680).then(() => {
+      const thinkMs = 1600 + Math.floor(Math.random() * 700);
+      void this.waitPauseAware(thinkMs).then(() => {
         if (this.G === G && G.cur === me && G.winner === null) {
           void this.runBotTurn(me);
         }
@@ -1465,7 +1466,7 @@ export class SoloEngine {
         }
       }
       if (didHero) {
-        await this.waitPauseAware(420);
+        await this.waitPauseAware(1450);
         if (!this.G || this.G !== G || G.winner !== null) return;
       }
     }
@@ -1474,7 +1475,7 @@ export class SoloEngine {
     if (st) {
       await this.executePlay(me, st.cid, st.arg);
       if (!this.G || this.G !== G || G.winner !== null) return;
-      await this.waitPauseAware(480);
+      await this.waitPauseAware(1650);
       if (!this.G || this.G !== G || G.winner !== null) return;
     }
 
@@ -1495,7 +1496,7 @@ export class SoloEngine {
       const nextAc = this.botChoose(me, "action");
       if (nextAc && this.executeHeroSkill(me)) {
         didHero = true;
-        await this.waitPauseAware(420);
+        await this.waitPauseAware(1450);
         if (!this.G || this.G !== G || G.winner !== null) return;
         const ac2 = this.botChoose(me, "action");
         if (ac2) {
@@ -1511,7 +1512,7 @@ export class SoloEngine {
     }
 
     this.onVisualEvent({ type: "thinking", seat: null });
-    await this.waitPauseAware(520);
+    await this.waitPauseAware(1350);
     if (this.G === G && G.cur === me && G.winner === null) this.finishTurn();
   }
 
