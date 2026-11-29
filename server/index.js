@@ -1226,7 +1226,11 @@ function serveStatic(req, res, urlPath) {
         res.writeHead(404); res.end("Not Found"); return;
       }
       const ext = path.extname(full).toLowerCase();
-      res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream" });
+      const headers = { "Content-Type": MIME[ext] || "application/octet-stream" };
+      if (ext === ".jpg" || ext === ".jpeg" || ext === ".png" || ext === ".svg" || ext === ".ico") {
+        headers["Cache-Control"] = "public, max-age=86400";
+      }
+      res.writeHead(200, headers);
       res.end(data);
     });
   };

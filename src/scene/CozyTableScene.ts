@@ -108,13 +108,18 @@ export class CozyTableScene {
   private flyingCards: FlyingCard[] = [];
   private confetti: ConfettiPiece[] = [];
 
-  private textureLoader = new THREE.TextureLoader();
-  private cardTextures = new Map<string, THREE.Texture>();
+  private cardTextures = new Map<string, THREE.CanvasTexture>();
   private cardBackTexture: THREE.CanvasTexture;
   private furBumpTexture: THREE.CanvasTexture;
   private noseBumpTexture: THREE.CanvasTexture;
   private fabricBumpTexture: THREE.CanvasTexture;
   private irisTexture: THREE.CanvasTexture;
+
+  private flyingCardGeo!: THREE.BoxGeometry;
+  private flyingCardSideMat!: THREE.MeshStandardMaterial;
+  private flyingCardBackMat!: THREE.MeshStandardMaterial;
+  private miniCardGeo!: THREE.BoxGeometry;
+  private miniCardMat!: THREE.MeshStandardMaterial;
 
   private raycaster = new THREE.Raycaster();
   private pointer = new THREE.Vector2();
@@ -165,6 +170,20 @@ export class CozyTableScene {
     this.fabricBumpTexture = this.createFabricBumpTexture();
     this.irisTexture = this.createIrisTexture();
 
+    this.flyingCardGeo = new THREE.BoxGeometry(0.82, 0.032, 1.14);
+    this.flyingCardSideMat = new THREE.MeshStandardMaterial({ color: 0xfff8ec, roughness: 0.7 });
+    this.flyingCardBackMat = new THREE.MeshStandardMaterial({
+      map: this.cardBackTexture,
+      roughness: 0.5,
+    });
+    this.miniCardGeo = new THREE.BoxGeometry(0.24, 0.34, 0.012);
+    this.miniCardMat = new THREE.MeshStandardMaterial({
+      map: this.cardBackTexture,
+      roughness: 0.6,
+    });
+
+    this.preloadCardTextures();
+
     this.setupLights();
     this.buildRoomAndTable();
     this.buildCenterPiles();
@@ -174,6 +193,9 @@ export class CozyTableScene {
     window.addEventListener("resize", this.handleResize);
     this.renderer.domElement.addEventListener("pointermove", this.handlePointerMove);
     this.renderer.domElement.addEventListener("click", this.handleClick);
+    this.renderer.domElement.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+    });
 
     this.animate();
   }
@@ -475,18 +497,38 @@ export class CozyTableScene {
     return tex;
   }
 
+  private preloadCardTextures() {
+    for (const cid of Object.keys(CARD_DEFS) as CardId[]) {
+      this.getCardTexture(cid);
+    }
+  }
+
   private getCardTexture(cid: CardId): THREE.Texture {
     const def = CARD_DEFS[cid];
     if (!def) return this.cardBackTexture;
     let tex = this.cardTextures.get(cid);
     if (!tex) {
-      if (!def.img) {
-        tex = this.createPlaceholderCardTexture(def);
-      } else {
-        tex = this.textureLoader.load(def.img);
-        tex.colorSpace = THREE.SRGBColorSpace;
-      }
+      // Always start with a crisp, immediately valid CanvasTexture so 3D cards NEVER render black while loading
+      tex = this.createPlaceholderCardTexture(def);
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
       this.cardTextures.set(cid, tex);
+
+      if (def.img) {
+        const canvas = tex.image as HTMLCanvasElement;
+        const ctx = canvas.getContext("2d");
+        const img = new Image();
+        img.decoding = "async";
+        img.onload = () => {
+          if (ctx && img.naturalWidth > 0 && img.naturalHeight > 0) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            tex!.needsUpdate = true;
+          }
+        };
+        img.src = def.img;
+      }
     }
     return tex;
   }
@@ -1943,16 +1985,10 @@ export class CozyTableScene {
     const clamped = Math.min(Math.max(0, count), 7);
     if (clamped === 0) return;
 
-    const cardGeo = new THREE.BoxGeometry(0.24, 0.34, 0.012);
-    const cardMat = new THREE.MeshStandardMaterial({
-      map: this.cardBackTexture,
-      roughness: 0.6,
-    });
-
     const spread = Math.min(0.65, clamped * 0.13);
     for (let i = 0; i < clamped; i++) {
       const t = clamped === 1 ? 0 : i / (clamped - 1) - 0.5;
-      const m = new THREE.Mesh(cardGeo, cardMat);
+      const m = new THREE.Mesh(this.miniCardGeo, this.miniCardMat);
       m.position.set(t * 0.42, -Math.abs(t) * 0.05, i * 0.012);
       m.rotation.z = -t * spread;
       m.rotation.x = -0.22;
@@ -2214,21 +2250,20 @@ export class CozyTableScene {
     spinY = 0.6,
     spinZ = 0
   ) {
-    const sideMat = new THREE.MeshStandardMaterial({ color: 0xfff8ec, roughness: 0.7 });
     const topMat = new THREE.MeshStandardMaterial({
       map: tex,
       roughness: 0.38,
       emissive: 0x262626,
       emissiveIntensity: 0.18,
     });
-    const backMat = new THREE.MeshStandardMaterial({
-      map: this.cardBackTexture,
-      roughness: 0.5,
-    });
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.82, 0.032, 1.14),
-      [sideMat, sideMat, topMat, backMat, sideMat, sideMat]
-    );
+    const mesh = new THREE.Mesh(this.flyingCardGeo, [
+      this.flyingCardSideMat,
+      this.flyingCardSideMat,
+      topMat,
+      this.flyingCardBackMat,
+      this.flyingCardSideMat,
+      this.flyingCardSideMat,
+    ]);
     mesh.castShadow = true;
     mesh.position.copy(start);
     this.scene.add(mesh);
@@ -2487,7 +2522,8 @@ export class CozyTableScene {
 
       if (p >= 1) {
         this.scene.remove(fc.mesh);
-        fc.mesh.geometry.dispose();
+        const mats = fc.mesh.material as THREE.Material[];
+        if (mats[2]) mats[2].dispose();
         this.flyingCards.splice(i, 1);
       }
     }
