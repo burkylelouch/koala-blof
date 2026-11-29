@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tatlı Koala Kart Oyunu — Kart Tasarım Galerisi</title>
+  <script>
+    (() => {
+      const t = localStorage.getItem("koala-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <style>
+    :root {
+      --bg-top: #fffaf2;
+      --bg: #f5ede0;
+      --ink: #3c342e;
+      --ink-soft: #4b4139;
+      --muted: #766b62;
+      --cream: #fffdf9;
+      --art-bg: #f3ece2;
+      --art-border: rgba(60, 52, 46, 0.08);
+      --placeholder-1: #fbf5eb;
+      --placeholder-2: #f0e8dc;
+      --effect-bg: #f8f3eb;
+      --effect-label: #6b5e54;
+      --link: #1f6f54;
+      --btn-bg: #fffdf9;
+      --btn-border: #3c342e;
+      --shadow: 0 10px 24px rgba(60, 52, 46, 0.08);
+      --shadow-hover: 0 16px 32px rgba(60, 52, 46, 0.13);
+    }
+    [data-theme="dark"] {
+      --bg-top: #18231e;
+      --bg: #101714;
+      --ink: #e7f0ea;
+      --ink-soft: #c5d4c9;
+      --muted: #8fa395;
+      --cream: #1b2521;
+      --art-bg: #141c19;
+      --art-border: rgba(255, 255, 255, 0.08);
+      --placeholder-1: #1f2b26;
+      --placeholder-2: #151e1a;
+      --effect-bg: #141d19;
+      --effect-label: #97ab9d;
+      --link: #5ae0a8;
+      --btn-bg: #22302a;
+      --btn-border: #43594d;
+      --shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+      --shadow-hover: 0 16px 34px rgba(0, 0, 0, 0.56);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Nunito", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, var(--bg-top), var(--bg));
+      color: var(--ink);
+      padding: 32px 20px 64px;
+      min-height: 100vh;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    header {
+      max-width: 1180px;
+      margin: 0 auto 28px;
+      text-align: center;
+      position: relative;
+    }
+    header h1 {
+      margin: 0 0 8px;
+      font-size: 2rem;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+    .header-link {
+      font-weight: 800;
+      color: var(--link);
+    }
+    .theme-btn {
+      margin-top: 12px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.85rem;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 2.5px solid var(--btn-border);
+      background: var(--btn-bg);
+      color: var(--ink);
+      cursor: pointer;
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+      transition: transform 0.1s ease;
+    }
+    .theme-btn:hover { transform: translateY(-1px); }
+    .section-title {
+      max-width: 1180px;
+      margin: 36px auto 16px;
+      font-size: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .grid {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+      gap: 22px;
+    }
+    .card {
+      background: var(--cream);
+      border-radius: 20px;
+      padding: 12px;
+      border: 4px solid var(--accent, #8ec5b6);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-hover);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .card-name {
+      font-weight: 800;
+      font-size: 1.05rem;
+    }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--accent, #8ec5b6);
+      color: #2f2924;
+    }
+    .art-wrap {
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--art-bg);
+      position: relative;
+      border: 2px solid var(--art-border);
+    }
+    .art-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .placeholder {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 18px;
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.45;
+      background: linear-gradient(145deg, var(--placeholder-1), var(--placeholder-2));
+    }
+    .placeholder span {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+    .card-body {
+      margin-top: 10px;
+      font-size: 0.83rem;
+      line-height: 1.42;
+      color: var(--ink-soft);
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .effect-box {
+      background: var(--effect-bg);
+      border-radius: 10px;
+      padding: 7px 9px;
+    }
+    .effect-label {
+      font-weight: 700;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--effect-label);
+      display: block;
+      margin-bottom: 2px;
+    }
+    .count-pill {
+      margin-top: auto;
+      padding-top: 6px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+    .hero-grid {
+      max-width: 1180px;
+      margin: 0 auto 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+      gap: 16px;
+    }
+    .hero-card {
+      background: var(--cream);
+      border-radius: 20px;
+      padding: 14px;
+      border: 4px solid var(--accent, #56b4e9);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .hero-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-hover);
+    }
+    .hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .hero-icon-box {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.65), var(--accent, #56b4e9));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.7rem;
+      border: 2px solid rgba(40, 34, 28, 0.2);
+      flex-shrink: 0;
+    }
+    .hero-title-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .new-art-ph {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(255,255,255,0.55) 0%, var(--accent, #ffd15c) 100%);
+      color: #232a25;
+    }
+    .new-art-ph .big-ico {
+      font-size: 3.4rem;
+      line-height: 1;
+    }
+    .new-art-tag {
+      font-size: 0.72rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #1e2420;
+      color: #fffdf6;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🐨 Koala Blöf Kart Oyunu — Kart & Kahraman Galerisi</h1>
+    <p>Exploding Kittens 2 tarzı çizgi film konsepti • 5 Kahraman + 69 Kartlık Deste (23 Benzersiz Kart) • <a href="/" class="header-link">🎮 3D Oyunu Oyna →</a></p>
+    <button type="button" id="btn-theme" class="theme-btn" title="Tema değiştir">🌙 Koyu Mod</button>
+  </header>
+
+  <h2 class="section-title">🦸 Kahramanlar (5 Benzersiz Koala)</h2>
+  <div class="hero-grid" id="hero-grid"></div>
+
+  <h2 class="section-title">⚔️ Hamle Kartları (15 Benzersiz Kart • 45 Adet)</h2>
+  <div class="grid" id="action-grid"></div>
+
+  <h2 class="section-title">🛡️ Durum Kartları (8 Benzersiz Kart • 24 Adet)</h2>
+  <div class="grid" id="status-grid"></div>
+
+  <script>
+    const heroes = [
+      { id: "koruyucu", name: "Koruyucu", title: "Kalkan Ustası", kind: "Aktif", limit: "Elde 1", accent: "#56B4E9", icon: "🛡️", desc: "Seçtiğin oyuncunun önüne gelecek ilk hasarı engelleyen gizli bir kalkan bariyeri kurar (durum slotunu işgal etmez)." },
+      { id: "illuzyonist", name: "İllüzyonist", title: "Blöf Sihirbazı", kind: "Aktif", limit: "Elde 2", accent: "#B38CF7", icon: "🎩", desc: "Masadaki boş bir slota durum hakkını harcamadan bedava gizli bir Sahte (blöf) kartı yerleştirir." },
+      { id: "dilekci", name: "Dilekçi", title: "Kader Kaşifi", kind: "Aktif", limit: "Elde 1", accent: "#FFD15C", icon: "✨", desc: "Elinden 1 kartı desteye karıştırır; destenin üstündeki 3 karta bakıp 1'ini seçerek eline alırsın." },
+      { id: "istifci", name: "İstifçi", title: "Kart Koleksiyoncusu", kind: "Pasif", limit: "Pasif", accent: "#6DD5B0", icon: "🎒", desc: "El limitin 5 yerine 6 olur. Hiç kart oynamadan pas geçtiğin turların sonunda +1 kart çekersin." },
+      { id: "doktor", name: "Doktor", title: "Ters Şifacı", kind: "Aktif", limit: "Elde 1", accent: "#FF7B6B", icon: "🩺", desc: "Kendine +1 Can (Şifa) basma bedeliyle bu tur fazladan 1 Hamle Kartı oynayabilirsin." }
+    ];
+
+    const cards = [
+      { id: "hasar", group: "action", name: "Hasar", type: "Hamle", count: 4, accent: "#FF6B5B", img: "../assets/cards/hasar.jpg", desc: "Başka bir oyuncuya 2 hasar verir." },
+      { id: "cifte_hasar", group: "action", name: "Çifte Hasar", type: "Hamle", count: 2, accent: "#FF6B5B", img: "../assets/cards/cifte_hasar.jpg", desc: "Başka bir oyuncuya 3 hasar verir." },
+      { id: "toplu_hasar", group: "action", name: "Toplu Hasar", type: "Hamle", count: 3, accent: "#FF6B5B", img: "../assets/cards/toplu_hasar.jpg", desc: "Oynayan dahil herkes 1 hasar alır." },
+      { id: "sifa", group: "action", name: "Şifa", type: "Hamle", count: 3, accent: "#4FD1A5", img: "../assets/cards/sifa.jpg", desc: "Seçtiğin oyuncuya +1 can verir (en fazla 4 can)." },
+      { id: "kart_cek", group: "action", name: "Kart Çek", type: "Hamle", count: 5, accent: "#FFD15C", img: "../assets/cards/kart_cek.jpg", desc: "Desteden 2 kart çekersin." },
+      { id: "yerine_cek", group: "action", name: "Yerine Çek", type: "Hamle", count: 3, accent: "#4FD1A5", img: "../assets/cards/yerine_cek.jpg", desc: "Tepki: Hasarı iptal eder, hedef oyuncu yerine 2 kart çeker." },
+      { id: "ac", group: "action", name: "Aç", type: "Hamle", count: 3, accent: "#A87FFB", img: "../assets/cards/ac.jpg", desc: "Seçtiğin gizli durum kartını açığa çıkarır (zayıf etkisinde kalır)." },
+      { id: "yok_et", group: "action", name: "Yok Et", type: "Hamle", count: 4, accent: "#A87FFB", img: "../assets/cards/yok_et.jpg", desc: "Seçtiğin bir durum kartını çöpe atar." },
+      { id: "takas", group: "action", name: "Takas", type: "Hamle", count: 5, accent: "#A87FFB", img: "../assets/cards/takas.jpg", desc: "Masadaki iki oyuncunun durum kartlarını yer değiştirir." },
+      { id: "bak", group: "action", name: "Bak", type: "Hamle", count: 2, accent: "#FFD15C", img: "../assets/cards/bak.jpg", desc: "Bir gizli durum kartına yalnızca sen bakarsın." },
+      { id: "hirsiz", group: "action", name: "Hırsız", type: "Hamle", count: 2, accent: "#FFD15C", img: "../assets/cards/hirsiz.jpg", desc: "Seçtiğin rakibin elinden rastgele 1 kart çalarsın." },
+      { id: "kaydir", group: "action", name: "Kaydır", type: "Hamle", count: 2, accent: "#A87FFB", img: "../assets/cards/kaydir.jpg", desc: "Masadaki tüm durum kartları saat yönünde 1 kişi kayar." },
+      { id: "sustur", group: "action", name: "Sustur", type: "Hamle", count: 3, accent: "#A87FFB", img: "../assets/cards/sustur.jpg", desc: "Seçtiğin bir durum kartını 1 tam tur boyunca devre dışı bırakır." },
+      { id: "kaotik_donusum", group: "action", name: "Kaotik Dönüşüm", type: "Hamle • Yeni", count: 2, accent: "#B38CF7", img: "", icon: "🌀", desc: "Masadaki bir durum kartını çöpe atar; desteden çıkan ilk durum kartını aynı slota gizli olarak koyar." },
+      { id: "kopyala", group: "action", name: "Kopyala", type: "Hamle • Yeni", count: 2, accent: "#FFD15C", img: "", icon: "🪞", desc: "Çöp yığınındaki en son oynanan Hamle Kartının etkisini aynen kopyalar." },
+      { id: "fedai", group: "status", name: "Fedai", type: "Durum", count: 3, accent: "#56B4E9", img: "../assets/cards/fedai.jpg", open: "Seçtiğin oyuncu ölecekse, kaç canın olursa olsun onun yerine sen ölürsün (sen kazanırsın).", hidden: "Seçtiğin oyuncu ölecekse son hasarını sen alırsın; yalnızca 0 cana düşersen ölürsün." },
+      { id: "kefil", group: "status", name: "Kefil", type: "Durum", count: 3, accent: "#56B4E9", img: "../assets/cards/kefil.jpg", open: "Seçtiğin oyuncunun alacağı bir sonraki hasarı +1 ekstra hasarla sen alırsın (tek seferlik).", hidden: "Seçtiğin oyuncunun alacağı bir sonraki hasarı aynen sen alırsın (tek seferlik)." },
+      { id: "saatli_bomba", group: "status", name: "Saatli Bomba", type: "Durum", count: 3, accent: "#56B4E9", img: "../assets/cards/saatli_bomba.jpg", open: "2 tur sonra patlar, sahibine 4 hasar (anında ölüm) verir.", hidden: "2 tur sonra patlar, sahibine 3 hasar verir." },
+      { id: "paratoner", group: "status", name: "Paratoner", type: "Durum", count: 3, accent: "#56B4E9", img: "../assets/cards/paratoner.jpg", open: "Masada herhangi birine oynanan bir sonraki tekil hasar +1 ekstra hasarla sana yönlenir (tek seferlik).", hidden: "Masada herhangi birine oynanan bir sonraki tekil hasar aynen sana yönlenir (tek seferlik)." },
+      { id: "tuzak", group: "status", name: "Tuzak", type: "Durum", count: 3, accent: "#56B4E9", img: "../assets/cards/tuzak.jpg", open: "Sahibine atılan tekil hasar saldırgana geri döner ve Tuzak sahibi +1 can kazanır (tek seferlik).", hidden: "Sahibine atılan tekil hasar saldırgana geri döner (tek seferlik)." },
+      { id: "kalkan_duvari", group: "status", name: "Kalkan Duvarı", type: "Durum", count: 3, accent: "#56B4E9", img: "../assets/cards/kalkan_duvari.jpg", open: "Sahibine gelecek 2 ayrı hasar olayını engeller.", hidden: "Sahibine gelecek 1 hasar olayını engeller." },
+      { id: "sahte", group: "status", name: "Sahte (Blöf)", type: "Durum • Boş", count: 4, accent: "#D9D4C7", img: "../assets/cards/sahte.jpg", hidden: "Hiçbir etkisi yoktur; blöf yapmak ve slot işgal etmek için kullanılır. (Açık oynanmaz — koala yok!)" },
+      { id: "vadeli_cekim", group: "status", name: "Vadeli Çekim", type: "Durum • Yeni", count: 2, accent: "#56B4E9", img: "", icon: "⏳", open: "1 tur sonra açılıp çöpe gider, sahibine 3 kart çektirir.", hidden: "1 tur sonra açılıp çöpe gider, sahibine 2 kart çektirir." }
+    ];
+
+    function renderHero(h) {
+      const el = document.createElement("article");
+      el.className = "hero-card";
+      el.style.setProperty("--accent", h.accent);
+      el.innerHTML = `
+        <div class="hero-top">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <div class="hero-icon-box">${h.icon}</div>
+            <div style="min-width:0;">
+              <div class="card-name">${h.name}</div>
+              <div class="hero-title-sub">${h.title}</div>
+            </div>
+          </div>
+          <span class="badge">${h.limit}</span>
+        </div>
+        <div class="effect-box"><span class="effect-label">${h.kind} Yetenek</span>${h.desc}</div>
+      `;
+      return el;
+    }
+
+    function renderCard(c) {
+      const el = document.createElement("article");
+      el.className = "card";
+      el.style.setProperty("--accent", c.accent);
+      const artHtml = c.img
+        ? `<img src="${c.img}" alt="${c.name}" />`
+        : `<div class="new-art-ph"><span class="big-ico">${c.icon || "🐨"}</span><span class="new-art-tag">YENİ KART</span><small style="font-weight:700;opacity:0.8;">Görsel bekleniyor</small></div>`;
+      let bodyHtml = "";
+      if (c.desc) {
+        bodyHtml += `<div class="effect-box"><span class="effect-label">Etki</span>${c.desc}</div>`;
+      }
+      if (c.open) {
+        bodyHtml += `<div class="effect-box"><span class="effect-label">Açık (Güçlü)</span>${c.open}</div>`;
+      }
+      if (c.hidden) {
+        bodyHtml += `<div class="effect-box"><span class="effect-label">Gizli (Zayıf)</span>${c.hidden}</div>`;
+      }
+      el.innerHTML = `
+        <div class="card-header">
+          <span class="card-name">${c.name}</span>
+          <span class="badge">${c.type}</span>
+        </div>
+        <div class="art-wrap">${artHtml}</div>
+        <div class="card-body">
+          ${bodyHtml}
+          <div class="count-pill"><span>Destedeki Adet</span><strong>×${c.count}</strong></div>
+        </div>
+      `;
+      return el;
+    }
+
+    const heroGrid = document.getElementById("hero-grid");
+    heroes.forEach(h => heroGrid.appendChild(renderHero(h)));
+    const actionGrid = document.getElementById("action-grid");
+    const statusGrid = document.getElementById("status-grid");
+    cards.forEach(c => (c.group === "action" ? actionGrid : statusGrid).appendChild(renderCard(c)));
+
+    const btnTheme = document.getElementById("btn-theme");
+    function syncThemeBtn() {
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      btnTheme.textContent = isDark ? "☀️ Açık Mod" : "🌙 Koyu Mod";
+    }
+    syncThemeBtn();
+    btnTheme.onclick = () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem("koala-theme", next);
+      syncThemeBtn();
+    };
+  </script>
+</body>
+</html>

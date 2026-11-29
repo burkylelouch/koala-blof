@@ -1,0 +1,23 @@
+{
+  "name": "koala-blof-online",
+  "version": "0.5.0",
+  "description": "3-6 oyunculu çevrimiçi Koala Blöf kart oyunu (v0.5)",
+  "main": "server/index.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "start": "node server/index.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}

@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Production build (Render builds this automatically during deploy)
+dist/
+
+# Python cache (balance simulation)
+__pycache__/
+*.py[cod]
+tools/__pycache__/
+
+# Environment & logs
+.env
+.env.*
+*.log
+npm-debug.log*
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

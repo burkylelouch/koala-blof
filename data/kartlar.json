@@ -1,0 +1,402 @@
+{
+  "meta": {
+    "version": "0.5.0-draft",
+    "theme": {
+      "concept": "tatli_koalalar",
+      "art_style": "exploding_kittens_2_cartoon_comic",
+      "tone": "absurt_tatli_komedi",
+      "bluff_card_rule": "Sahte kartında koala yoktur; aynı çizgi film tarzında boş bir alan yer alır."
+    },
+    "win_condition": "first_to_zero_hp",
+    "min_players": 3,
+    "max_players": 6,
+    "starting_hp": 4,
+    "max_hp": 4,
+    "starting_hand": 4,
+    "hand_limit": 5,
+    "turn_order": "clockwise",
+    "turn_limits": {
+      "status_cards_per_turn": 1,
+      "action_cards_per_turn": 1,
+      "reaction_counts_toward_limit": false
+    },
+    "balance_rules": {
+      "status_card_arming": "Yerleştirilen durum kartı, yerleştirildiği turun sonuna kadar tetiklenemez.",
+      "max_hp_loss_per_damage_event": 3,
+      "max_hp_loss_exceptions": ["saatli_bomba_open"],
+      "status_card_trigger_limit_per_event": 1,
+      "shield_counts": "damage_events",
+      "multiple_fedai_resolution": "clockwise_from_dying_player",
+      "simultaneous_death": "current_player_else_first_clockwise_dead",
+      "next_round_starter": "previous_winner_in_lobby",
+      "self_clear_with_status_action": true
+    },
+    "damage_resolution_priority": [
+      "paratoner",
+      "tuzak",
+      "kalkan_duvari",
+      "yerine_cek",
+      "kefil",
+      "fedai"
+    ],
+    "total_cards": 69
+  },
+  "action_cards": [
+    {
+      "id": "hasar",
+      "name": "Hasar",
+      "count": 4,
+      "subtype": "attack",
+      "target": "other_player",
+      "is_reaction": false,
+      "description": "Başka bir oyuncuya 2 hasar verir.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Kırmızı saç bandı ve dev yumuşak boks eldivenleri giymiş dövüşçü koala",
+        "accent_color": "#F4A28C",
+        "art_path": "assets/cards/hasar.jpg"
+      }
+    },
+    {
+      "id": "cifte_hasar",
+      "name": "Çifte Hasar",
+      "count": 2,
+      "subtype": "attack",
+      "target": "other_player",
+      "is_reaction": false,
+      "description": "Başka bir oyuncuya 3 hasar verir.",
+      "visual": {
+        "has_koala": true,
+        "costume": "İki elinde sünger çekiç ve ikili şimşekli bandana takan hiperaktif koala",
+        "accent_color": "#F4A28C",
+        "art_path": "assets/cards/cifte_hasar.jpg"
+      }
+    },
+    {
+      "id": "toplu_hasar",
+      "name": "Toplu Hasar",
+      "count": 3,
+      "subtype": "attack",
+      "target": "all_players_including_self",
+      "is_reaction": false,
+      "description": "Oynayan dahil herkes 1 hasar alır.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Sarı yağmurluk, pilot gözlüğü ve bulut şapkasıyla şemsiye açan koala",
+        "accent_color": "#F4A28C",
+        "art_path": "assets/cards/toplu_hasar.jpg"
+      }
+    },
+    {
+      "id": "sifa",
+      "name": "Şifa",
+      "count": 3,
+      "subtype": "sabotage",
+      "target": "any_player",
+      "is_reaction": false,
+      "description": "Seçtiğin oyuncuya +1 can verir (en fazla 4 can).",
+      "visual": {
+        "has_koala": true,
+        "costume": "Pastel hemşire önlüğü, kepi, stetoskop ve kalpli iksir tutan şifacı koala",
+        "accent_color": "#9ADBC5",
+        "art_path": "assets/cards/sifa.jpg"
+      }
+    },
+    {
+      "id": "kart_cek",
+      "name": "Kart Çek",
+      "count": 5,
+      "subtype": "draw",
+      "target": "self",
+      "is_reaction": false,
+      "description": "Desteden 2 kart çekersin.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Kütüphaneci yeleği ve yuvarlak gözlüğüyle parlayan kartlar çeken koala",
+        "accent_color": "#F6D78B",
+        "art_path": "assets/cards/kart_cek.jpg"
+      }
+    },
+    {
+      "id": "yerine_cek",
+      "name": "Yerine Çek",
+      "count": 3,
+      "subtype": "reaction",
+      "target": "any_player_taking_damage",
+      "is_reaction": true,
+      "description": "Herhangi bir oyuncuya (kendin veya rakip) hasar gelirken oynanır. Hasar iptal olur, hedef oyuncu yerine 2 kart çeker.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Sihirbaz şapkası, yıldızlı pelerin ve papyonla şapkadan kart çıkaran koala",
+        "accent_color": "#9ADBC5",
+        "art_path": "assets/cards/yerine_cek.jpg"
+      }
+    },
+    {
+      "id": "ac",
+      "name": "Aç",
+      "count": 3,
+      "subtype": "manipulation",
+      "target": "hidden_status_card",
+      "is_reaction": false,
+      "description": "Seçtiğin bir gizli durum kartını açığa çıkarır (kart zayıf etkisinde kalır).",
+      "visual": {
+        "has_koala": true,
+        "costume": "Ekose dedektif paltosu ve el feneriyle perde aralayan dedektif koala",
+        "accent_color": "#C5B4E3",
+        "art_path": "assets/cards/ac.jpg"
+      }
+    },
+    {
+      "id": "yok_et",
+      "name": "Yok Et",
+      "count": 4,
+      "subtype": "manipulation",
+      "target": "any_status_card",
+      "is_reaction": false,
+      "description": "Seçtiğin bir durum kartını çöpe atar.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Turuncu şantiye bareti, iş tulumu ve dev peluş yıkım tokmağı taşıyan koala",
+        "accent_color": "#C5B4E3",
+        "art_path": "assets/cards/yok_et.jpg"
+      }
+    },
+    {
+      "id": "takas",
+      "name": "Takas",
+      "count": 5,
+      "subtype": "manipulation",
+      "target": "two_player_slots",
+      "is_reaction": false,
+      "description": "Masadaki iki oyuncunun durum kartlarını yer değiştirir.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Çift renkli jonglör yeleği ve şapkasıyla iki kartı havada çeviren koala",
+        "accent_color": "#C5B4E3",
+        "art_path": "assets/cards/takas.jpg"
+      }
+    },
+    {
+      "id": "bak",
+      "name": "Bak",
+      "count": 2,
+      "subtype": "info",
+      "target": "hidden_status_card",
+      "is_reaction": false,
+      "description": "Bir gizli durum kartına yalnızca sen bakarsın.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Safari şapkası ve dürbünle okaliptüs yaprakları arasından bakan gözcü koala",
+        "accent_color": "#F6D78B",
+        "art_path": "assets/cards/bak.jpg"
+      }
+    },
+    {
+      "id": "hirsiz",
+      "name": "Hırsız",
+      "count": 2,
+      "subtype": "hand_disruption",
+      "target": "other_player",
+      "is_reaction": false,
+      "description": "Seçtiğin rakibin elinden rastgele 1 kart çalarsın.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Çizgili kazak, minik göz maskesi ve bereyle kart kaçıran yaramaz koala",
+        "accent_color": "#F6D78B",
+        "art_path": "assets/cards/hirsiz.jpg"
+      }
+    },
+    {
+      "id": "kaydir",
+      "name": "Kaydır",
+      "count": 2,
+      "subtype": "manipulation",
+      "target": "all_slots",
+      "is_reaction": false,
+      "description": "Masadaki tüm durum kartları (boş slotlar dahil) saat yönünde 1 kişi kayar.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Kondüktör şapkası, düdük ve yön tabelasıyla sırayı kaydıran koala",
+        "accent_color": "#C5B4E3",
+        "art_path": "assets/cards/kaydir.jpg"
+      }
+    },
+    {
+      "id": "sustur",
+      "name": "Sustur",
+      "count": 3,
+      "subtype": "manipulation",
+      "target": "any_status_card",
+      "is_reaction": false,
+      "description": "Seçtiğin bir durum kartını 1 tam tur boyunca devre dışı bırakır.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Kütüphaneci hırkası ve gözlüğüyle şşşt işareti yapan sakin koala",
+        "accent_color": "#C5B4E3",
+        "art_path": "assets/cards/sustur.jpg"
+      }
+    },
+    {
+      "id": "kaotik_donusum",
+      "name": "Kaotik Dönüşüm",
+      "count": 2,
+      "subtype": "manipulation",
+      "target": "any_status_card",
+      "is_reaction": false,
+      "description": "Masadaki bir durum kartını çöpe atar; desteden çıkan ilk durum kartını aynı slota gizli olarak koyar.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Sarmal gözlüklü, laboratuvar önlüklü ve mor girdap portalı açan çılgın mucit koala",
+        "accent_color": "#C5B4E3",
+        "art_path": null
+      }
+    },
+    {
+      "id": "kopyala",
+      "name": "Kopyala",
+      "count": 2,
+      "subtype": "copy",
+      "target": "last_action_discard",
+      "is_reaction": false,
+      "description": "Çöp yığınındaki en son oynanan Hamle Kartının etkisini aynen kopyalar.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Altın çerçeveli sihirli el aynası tutan ve yansımasına göz kırpan oyuncu koala",
+        "accent_color": "#F6D78B",
+        "art_path": null
+      }
+    }
+  ],
+  "status_cards": [
+    {
+      "id": "fedai",
+      "name": "Fedai",
+      "count": 3,
+      "placement": "self_only",
+      "can_play_open": true,
+      "can_play_hidden": true,
+      "open_effect": "Seçtiğin oyuncu ölecekse, kaç canın olursa olsun onun yerine sen ölürsün (sen kazanırsın).",
+      "hidden_effect": "Seçtiğin oyuncu ölecekse son hasarını sen alırsın; yalnızca bu hasarla canın 0'a düşerse ölürsün.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Siyah takım elbise, mercan kravat, güneş gözlüğü ve kulaklık takan koruma koala",
+        "accent_color": "#8EC5B6",
+        "art_path": "assets/cards/fedai.jpg"
+      }
+    },
+    {
+      "id": "kefil",
+      "name": "Kefil",
+      "count": 3,
+      "placement": "self_only",
+      "can_play_open": true,
+      "can_play_hidden": true,
+      "open_effect": "Seçtiğin oyuncunun alacağı bir sonraki hasarı +1 ekstra hasarla sen alırsın (tek seferlik).",
+      "hidden_effect": "Seçtiğin oyuncunun alacağı bir sonraki hasarı aynen sen alırsın (tek seferlik).",
+      "visual": {
+        "has_koala": true,
+        "costume": "Şık yelek, papyon, monokl ve mühürlü sözleşme taşıyan centilmen koala",
+        "accent_color": "#8EC5B6",
+        "art_path": "assets/cards/kefil.jpg"
+      }
+    },
+    {
+      "id": "saatli_bomba",
+      "name": "Saatli Bomba",
+      "count": 3,
+      "placement": "self_only",
+      "can_play_open": true,
+      "can_play_hidden": true,
+      "open_effect": "2 tur sonra patlar, sahibine 4 hasar (anında ölüm) verir.",
+      "hidden_effect": "2 tur sonra patlar, sahibine 3 hasar verir.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Tamirci gözlüğü, çizgili önlük ve eldivenle çalar saatli bomba tutan mucit koala",
+        "accent_color": "#8EC5B6",
+        "art_path": "assets/cards/saatli_bomba.jpg"
+      }
+    },
+    {
+      "id": "paratoner",
+      "name": "Paratoner",
+      "count": 3,
+      "placement": "self_only",
+      "can_play_open": true,
+      "can_play_hidden": true,
+      "open_effect": "Masada herhangi birine oynanan bir sonraki tekil hasar +1 ekstra hasarla sana yönlenir (tek seferlik).",
+      "hidden_effect": "Masada herhangi birine oynanan bir sonraki tekil hasar aynen sana yönlenir (tek seferlik).",
+      "visual": {
+        "has_koala": true,
+        "costume": "Üstünde minik yıldırım çubuğu olan pastel kask ve pelerin giymiş koala",
+        "accent_color": "#8EC5B6",
+        "art_path": "assets/cards/paratoner.jpg"
+      }
+    },
+    {
+      "id": "tuzak",
+      "name": "Tuzak",
+      "count": 3,
+      "placement": "self_or_other",
+      "can_play_open": true,
+      "can_play_hidden": true,
+      "open_effect": "Sahibine atılan tekil hasar saldırgana geri döner ve Tuzak sahibi +1 can kazanır (tek seferlik).",
+      "hidden_effect": "Sahibine atılan tekil hasar saldırgana geri döner (tek seferlik).",
+      "visual": {
+        "has_koala": true,
+        "costume": "Orman izcisi şapkası ve fularıyla yaylı geri sektirme tuzağı kuran kurnaz koala",
+        "accent_color": "#8EC5B6",
+        "art_path": "assets/cards/tuzak.jpg"
+      }
+    },
+    {
+      "id": "kalkan_duvari",
+      "name": "Kalkan Duvarı",
+      "count": 3,
+      "placement": "self_or_other",
+      "can_play_open": true,
+      "can_play_hidden": true,
+      "open_effect": "Sahibine gelecek 2 ayrı hasar olayını engeller.",
+      "hidden_effect": "Sahibine gelecek 1 hasar olayını engeller.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Pastel şövalye miğferi ve okaliptüs armalı dev yuvarlak kalkan taşıyan koala",
+        "accent_color": "#8EC5B6",
+        "art_path": "assets/cards/kalkan_duvari.jpg"
+      }
+    },
+    {
+      "id": "sahte",
+      "name": "Sahte",
+      "count": 4,
+      "placement": "self_or_other",
+      "can_play_open": false,
+      "can_play_hidden": true,
+      "open_effect": null,
+      "hidden_effect": "Hiçbir etkisi yoktur; blöf yapmak ve slot işgal etmek için kullanılır.",
+      "visual": {
+        "has_koala": false,
+        "costume": null,
+        "scene": "Koala yok — tamamen boş, güneşli ve huzurlu bir pastel okaliptüs dalı ve süzülen birkaç yaprak",
+        "accent_color": "#E7E2D8",
+        "art_path": "assets/cards/sahte.jpg"
+      }
+    },
+    {
+      "id": "vadeli_cekim",
+      "name": "Vadeli Çekim",
+      "count": 2,
+      "placement": "self_only",
+      "can_play_open": true,
+      "can_play_hidden": true,
+      "open_effect": "1 tur sonra açılıp çöpe gider, sahibine 3 kart çektirir.",
+      "hidden_effect": "1 tur sonra açılıp çöpe gider, sahibine 2 kart çektirir.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Cep saati ve minik kum saati tutarak sabırla bekleyen pastel yelekli koala",
+        "accent_color": "#8EC5B6",
+        "art_path": null
+      }
+    }
+  ]
+}

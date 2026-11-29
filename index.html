@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>🐨 Koala Blöf — 3D Masa (v0.5)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (() => {
+        const t =
+          localStorage.getItem("koala-theme") ||
+          (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", t);
+      })();
+    </script>
+  </head>
+  <body>
+    <!-- Fullscreen 3D Cozy Table Canvas -->
+    <div id="scene-container"></div>
+
+    <!-- Projected Floating 3D Seat Badges & Slot Chips -->
+    <div id="seat-overlay" class="seat-overlay"></div>
+    <div id="fx-layer" class="fx-layer"></div>
+
+    <!-- Minimal Top HUD + Collapsible Menu -->
+    <div class="top-hud">
+      <div class="top-left">
+        <button type="button" id="btn-menu-toggle" class="menu-trigger">
+          <span>🐨</span>
+          <span>Menü</span>
+          <span class="menu-caret">▾</span>
+        </button>
+        <div class="mini-stats">
+          <span title="Kalan Deste">🃏 <b id="deck-count">0</b></span>
+          <span class="dot">·</span>
+          <span title="Çöp Yığını">🗑️ <b id="discard-count">0</b></span>
+          <span class="dot">·</span>
+          <span title="Tur">Tur <b id="round-num">1/10</b></span>
+        </div>
+        <span class="soft-pill accent hidden" id="room-pill"></span>
+      </div>
+
+      <!-- Collapsible Dropdown Menu -->
+      <div id="menu-dropdown" class="menu-dropdown">
+        <div class="menu-header">
+          <span class="brand-title">🐨 Koala Blöf</span>
+          <span class="soft-pill" id="top-badge">v0.5 • 4 Can</span>
+        </div>
+
+        <div class="menu-group">
+          <div class="menu-label">Oyun Modu</div>
+          <div class="mode-switch" id="mode-switch">
+            <button type="button" id="btn-mode-solo" class="active">🤖 Tek Oyunculu</button>
+            <button type="button" id="btn-mode-online">🌐 Online Oda</button>
+          </div>
+        </div>
+
+        <div class="menu-group" id="menu-player-row">
+          <div class="menu-row">
+            <span>Oyuncu Sayısı</span>
+            <select id="player-count" title="Oyuncu Sayısı">
+              <option value="3">3 Kişi</option>
+              <option value="4">4 Kişi</option>
+              <option value="5">5 Kişi</option>
+              <option value="6" selected>6 Kişi</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="menu-actions-grid">
+          <button type="button" id="btn-home" class="btn-soft">🏠 Ana Menü</button>
+          <button type="button" id="btn-new-game" class="btn-warm">🔄 Yeni El</button>
+          <button type="button" id="btn-copy-link" class="btn-warm hidden">🔗 Davet Linki</button>
+          <button type="button" id="btn-settings">⚙️ Kurallar</button>
+          <button type="button" id="btn-theme">🌙 Koyu Tema</button>
+          <a href="/preview/kart-galerisi.html" target="_blank" style="text-decoration: none; display: contents">
+            <button type="button">🖼️ Kart Galerisi</button>
+          </a>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <button type="button" id="btn-drawer" class="menu-trigger" title="Skor, Sohbet & Günlük">
+          📜 Günlük
+        </button>
+      </div>
+    </div>
+
+    <!-- Turn / Action Prompt Floating Pill -->
+    <div id="prompt-wrap" class="prompt-wrap">
+      <div class="prompt-banner" id="prompt-banner">
+        <span id="prompt-text">Masa hazırlanıyor...</span>
+        <button type="button" id="btn-cancel" class="btn-soft hidden">İptal</button>
+      </div>
+    </div>
+
+    <!-- Last Played Card Showcase (Left side of the 3D table) -->
+    <aside id="last-played-dock" class="last-played-dock hidden"></aside>
+
+    <!-- Hero Hover Preview Card (Right side of the 3D table) -->
+    <aside id="hero-hover-preview" class="hero-hover-preview hidden"></aside>
+
+    <!-- Home / Entry Screen Overlay -->
+    <section id="home-screen" class="home-overlay">
+      <div class="home-card">
+        <div class="home-hero">
+          <div class="home-badge">v0.5 • 3–6 KİŞİLİK KART OYUNU</div>
+          <h1 class="home-title">🐨 KOALA BLÖF</h1>
+          <p class="home-sub">
+            Ters kural masa oyunu: <b>4 canını ilk kaybeden kazanır!</b> Blöf yap, tuzak kur,
+            rakiplerini şaşırt.
+          </p>
+        </div>
+
+        <div class="home-modes">
+          <div class="mode-card solo">
+            <div class="mode-icon">🤖</div>
+            <h3>Botlarla Oyna</h3>
+            <p>Akıllı koala botlara karşı hemen 3D masaya otur.</p>
+            <div class="home-count-row">
+              <label class="home-select-group">
+                <span>Masa:</span>
+                <select id="home-player-count">
+                  <option value="3">3 Kişi</option>
+                  <option value="4">4 Kişi</option>
+                  <option value="5">5 Kişi</option>
+                  <option value="6" selected>6 Kişi</option>
+                </select>
+              </label>
+              <label class="home-select-group">
+                <span>Tur:</span>
+                <select id="home-total-rounds" title="Tur Sayısı">
+                  <option value="5">5 Tur</option>
+                  <option value="10" selected>10 Tur</option>
+                  <option value="15">15 Tur</option>
+                </select>
+              </label>
+              <label class="home-select-group">
+                <span>Kahraman:</span>
+                <select id="home-heroes" title="Kahramanlar">
+                  <option value="1" selected>Açık</option>
+                  <option value="0">Kapalı</option>
+                </select>
+              </label>
+            </div>
+            <button type="button" id="btn-home-solo" class="btn-primary mode-cta">
+              ▶ Botlarla Başla
+            </button>
+          </div>
+
+          <div class="mode-card multi">
+            <div class="mode-icon">🌐</div>
+            <h3>Multiplayer</h3>
+            <p>Oda kur, davet linkini arkadaşlarına at ve birlikte oyna.</p>
+            <div class="home-count-row muted-info">
+              <span>3–6 arkadaş + isteğe bağlı bot</span>
+            </div>
+            <button type="button" id="btn-home-online" class="btn-purple mode-cta">
+              🚪 Online Odaya Gir
+            </button>
+          </div>
+        </div>
+
+        <div class="home-footer">
+          <button type="button" id="btn-home-theme" class="btn-soft">🌙 Koyu Tema</button>
+          <a href="/preview/kart-galerisi.html" target="_blank" style="text-decoration: none">
+            <button type="button" class="btn-soft">🖼️ Kart Galerisi</button>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Online Landing / Lobby Overlay -->
+    <section id="online-panel" class="online-overlay hidden">
+      <div id="view-landing" class="cozy-modal-card">
+        <div class="modal-top-row">
+          <h2>🐨 Arkadaşlarınla Online Oyna</h2>
+          <button type="button" id="btn-online-back" class="btn-soft tiny-back">← Geri</button>
+        </div>
+        <p>
+          3–6 kişilik ters kural koala blöf oyunu: <b>ilk ölen kazanır!</b> Oda oluşturup linki
+          arkadaşlarına atabilir, eksik koltukları botla doldurabilirsin.
+        </p>
+        <div class="form-row">
+          <input id="inp-name" type="text" placeholder="Takma adın (ör. Burak)" maxlength="18" />
+        </div>
+        <div class="form-row">
+          <button type="button" id="btn-create" class="btn-primary" style="flex: 1">
+            ✨ Yeni Oda Oluştur
+          </button>
+        </div>
+        <div class="divider">— veya mevcut odaya katıl —</div>
+        <div class="form-row">
+          <input
+            id="inp-code"
+            type="text"
+            placeholder="Oda Kodu (ör. K7M2)"
+            maxlength="4"
+            style="text-transform: uppercase; letter-spacing: 2px"
+          />
+          <button type="button" id="btn-join" class="btn-purple">🚪 Katıl</button>
+        </div>
+        <div class="err-msg" id="landing-err"></div>
+      </div>
+
+      <div id="view-lobby" class="cozy-modal-card hidden">
+        <div class="room-code-box">
+          <div>
+            <div class="small-label">ODA KODU</div>
+            <div class="room-code" id="lobby-code">----</div>
+          </div>
+          <button type="button" id="btn-lobby-copy" class="btn-warm">🔗 Linki Kopyala</button>
+        </div>
+        <div class="small-label" style="margin-bottom: 6px">
+          Oyuncular (<span id="lobby-count">0</span>/6)
+        </div>
+        <div class="member-list" id="lobby-members"></div>
+
+        <div id="host-controls" class="hidden">
+          <div class="lobby-rounds-row">
+            <span>🏆 Tur Sayısı</span>
+            <select id="lobby-rounds" title="Tur Sayısı">
+              <option value="5">5 Tur</option>
+              <option value="10" selected>10 Tur</option>
+              <option value="15">15 Tur</option>
+            </select>
+          </div>
+          <div class="lobby-rounds-row">
+            <span>🦸 Kahramanlar</span>
+            <select id="lobby-heroes" title="Kahramanlar">
+              <option value="1" selected>Açık</option>
+              <option value="0">Kapalı</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <button type="button" id="btn-add-bot">+ 🤖 Bot Ekle</button>
+            <button type="button" id="btn-rem-bot">- 🤖 Bot Çıkar</button>
+            <button type="button" id="btn-open-cfg" class="btn-purple">⚙️ Kurallar</button>
+          </div>
+          <button type="button" id="btn-start" class="btn-primary" style="width: 100%; padding: 11px">
+            🎮 Oyunu Başlat
+          </button>
+        </div>
+        <p id="wait-host-msg" class="hidden" style="text-align: center; font-weight: 700">
+          ⏳ Oda kurucusunun oyunu başlatması bekleniyor...
+        </p>
+        <div class="err-msg" id="lobby-err"></div>
+      </div>
+    </section>
+
+    <!-- Bottom Active Player HUD & Fanned Hand -->
+    <section id="bottom-dock" class="bottom-dock">
+      <div class="player-bar">
+        <div class="player-identity">
+          <div class="my-title" id="my-name">🐨 Sen</div>
+          <div class="my-hearts" id="my-hearts"></div>
+        </div>
+
+        <div class="turn-limits">
+          <span class="limit-chip" id="chip-status">1 Durum Hakkı</span>
+          <span class="limit-chip" id="chip-action">1 Hamle Hakkı</span>
+        </div>
+
+        <div class="hero-skill-row hidden" id="hero-skill-row">
+          <button type="button" id="btn-hero-skill" class="btn-hero-skill"></button>
+        </div>
+
+        <div class="my-slot-inline" id="my-slot-inline"></div>
+      </div>
+
+      <div class="turn-actions">
+        <div id="turn-timer" class="turn-timer hidden" title="Kalan Tur Süresi">
+          <span class="timer-ring">⏱</span>
+          <span id="timer-sec">25</span>s
+        </div>
+        <button type="button" class="btn-warm hidden" id="btn-next-round">🔄 Sonraki El</button>
+        <button type="button" class="btn-primary" id="btn-end-turn" disabled>
+          Turu Bitir ▶
+        </button>
+      </div>
+
+      <div class="hand-stage">
+        <div class="hand-fan" id="my-hand"></div>
+      </div>
+    </section>
+
+    <!-- Collapsible Side Drawer (Scores, Chat, Match Log) -->
+    <aside id="side-drawer" class="side-drawer">
+      <div class="drawer-header">
+        <span>📜 Masa Bilgisi</span>
+        <button type="button" id="btn-close-drawer" class="icon-btn">✕</button>
+      </div>
+      <div class="drawer-body">
+        <div class="drawer-section">
+          <div class="section-head">
+            <h3>🏆 Lobi Skoru</h3>
+            <button type="button" id="btn-reset-score" class="tiny-btn">Sıfırla</button>
+          </div>
+          <div class="score-grid" id="score-grid"></div>
+        </div>
+
+        <div class="drawer-section hidden" id="chat-section">
+          <h3>💬 Blöf Sohbeti</h3>
+          <div class="emotes">
+            <button type="button" data-emote="🐨 Kesin blöf!">🐨 Blöf!</button>
+            <button type="button" data-emote="💣 Patlıyorum!">💣 Patlıyorum!</button>
+            <button type="button" data-emote="😇 Tamamen masumum">😇 Masumum</button>
+            <button type="button" data-emote="😈 Orada tuzak var!">😈 Tuzak!</button>
+          </div>
+          <div class="chat-list" id="chat-list"></div>
+          <div class="form-row" style="margin: 6px 0 0">
+            <input id="inp-chat" type="text" placeholder="Mesaj yaz..." maxlength="140" />
+            <button type="button" id="btn-send-chat" class="btn-primary">Gönder</button>
+          </div>
+        </div>
+
+        <div class="drawer-section">
+          <h3>📜 Maç Günlüğü</h3>
+          <div class="log-list" id="log-list"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Generic Choice / Reaction / Winner Modal -->
+    <div class="modal-backdrop" id="modal-backdrop">
+      <div class="modal">
+        <h2 id="modal-title"></h2>
+        <p id="modal-body"></p>
+        <div class="opt-grid" id="modal-options"></div>
+        <div class="modal-actions" id="modal-actions"></div>
+      </div>
+    </div>
+
+    <!-- Hero Picker Modal (Choose 1 of 2 Heroes) -->
+    <div class="modal-backdrop" id="hero-pick-backdrop">
+      <div class="modal hero-pick-modal">
+        <div class="hero-pick-header">
+          <span class="soft-pill">🦸 KAHRAMAN SEÇİMİ</span>
+          <h2>Bu El İçin Kahramanını Seç!</h2>
+          <p>Sana sunulan 2 rastgele kahramandan 1'ini seçerek masaya otur.</p>
+        </div>
+        <div class="hero-pick-grid" id="hero-pick-grid"></div>
+      </div>
+    </div>
+
+    <!-- Dilekçi Discover Modal (Pick 1 of 3 Cards) -->
+    <div class="modal-backdrop" id="discover-backdrop">
+      <div class="modal discover-modal">
+        <div class="hero-pick-header">
+          <span class="soft-pill">✨ DİLEKÇİ — KADER KAŞİFİ</span>
+          <h2>Desteden 1 Kart Seç!</h2>
+          <p>Seçtiğin kart eline gelir, diğer 2 kart desteye geri karışır.</p>
+        </div>
+        <div class="discover-grid" id="discover-grid"></div>
+      </div>
+    </div>
+
+    <!-- Card Info Modal -->
+    <div class="modal-backdrop" id="info-backdrop">
+      <div class="modal">
+        <div class="info-card-layout">
+          <div id="info-media">
+            <img class="info-card-img" id="info-img" src="" alt="" />
+          </div>
+          <div style="flex: 1; min-width: 0">
+            <h2 id="info-title" style="margin-bottom: 6px"></h2>
+            <div id="info-badges" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px"></div>
+            <div id="info-placement" class="muted-note"></div>
+          </div>
+        </div>
+        <div id="info-content"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn-primary" id="btn-info-close">Anladım</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rules / Balance Settings Modal -->
+    <div class="modal-backdrop" id="settings-backdrop">
+      <div class="modal">
+        <h2>⚙️ Kural & Denge Ayarları</h2>
+        <p>Değişiklikler <b>Yeni El</b> başlatıldığında geçerli olur.</p>
+        <div class="setting-row">
+          <span>Seri Tur Sayısı</span>
+          <select id="set-total-rounds">
+            <option value="5">5 Tur</option>
+            <option value="10" selected>10 Tur</option>
+            <option value="15">15 Tur</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>🦸 Kahramanlar</span>
+          <select id="set-heroes">
+            <option value="1" selected>Açık</option>
+            <option value="0">Kapalı</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Başlangıç / Maks. Can</span>
+          <select id="set-hp">
+            <option value="3">3 Can</option>
+            <option value="4" selected>4 Can (v0.5)</option>
+            <option value="5">5 Can</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Tek Olay Hasar Tavanı</span>
+          <select id="set-cap">
+            <option value="2">2 Can</option>
+            <option value="3" selected>3 Can (v0.5)</option>
+            <option value="0">Tavan Yok</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Toplu Hasar Gücü</span>
+          <select id="set-toplu">
+            <option value="1" selected>1 Hasar (v0.5)</option>
+            <option value="2">2 Hasar</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Hazırlık Kuralı (1 tur)</span>
+          <select id="set-arming">
+            <option value="1" selected>Açık (v0.5)</option>
+            <option value="0">Kapalı (v0.2)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Aynı Anda Ölüm Önceliği</span>
+          <select id="set-tiebreak">
+            <option value="cur" selected>Sırası olan → Saat yönü</option>
+            <option value="seat">K1 &gt; K2 &gt; ... &gt; K6</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Önceki Kazanan K1 Başlasın</span>
+          <select id="set-winner-k1">
+            <option value="1" selected>Açık (v0.5 Lobi)</option>
+            <option value="0">Kapalı (Hep Sen K1)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Kendi Slotunu Kaldırma</span>
+          <select id="set-self-clear">
+            <option value="1" selected>Açık (v0.5)</option>
+            <option value="0">Kapalı</option>
+          </select>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="btn-settings-close">Kapat</button>
+          <button type="button" class="btn-primary" id="btn-settings-apply">Kaydet & Uygula</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
