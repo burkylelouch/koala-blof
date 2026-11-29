@@ -4,6 +4,7 @@ services:
     runtime: node
     plan: free
     region: frankfurt
+    autoDeploy: false
     buildCommand: npm install --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /
