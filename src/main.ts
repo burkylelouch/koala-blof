@@ -1,5 +1,6 @@
 import "./styles.css";
 import { CARD_DEFS, HAND_LIMIT, HERO_DEFS } from "./cards";
+import { getCardText, getHeroText, getLang, setLang, t } from "./i18n";
 import { OnlineClient } from "./onlineClient";
 import { CozyTableScene, type ProjectedSeat } from "./scene/CozyTableScene";
 import { SoloEngine } from "./soloEngine";
@@ -78,6 +79,7 @@ class KoalaGameApp {
     );
 
     this.bindEvents();
+    this.applyLanguage();
 
     // Check if URL has ?room=XXXX -> jump directly into online join/reconnect
     const urlRoom = new URLSearchParams(location.search).get("room");
@@ -158,32 +160,33 @@ class KoalaGameApp {
     }
 
     if (ev.type === "play_action") {
-      this.showLastPlayedCard(ev.seat, ev.cid, true, ev.targetSeat ?? null, "oynadı");
+      this.showLastPlayedCard(ev.seat, ev.cid, true, ev.targetSeat ?? null, t("playedVerb"));
     } else if (ev.type === "play_status") {
       this.showLastPlayedCard(
         ev.seat,
         ev.cid,
         ev.visible,
         ev.ownerSeat !== ev.seat ? ev.ownerSeat : null,
-        ev.isOpen ? "açık koydu" : "gizli koydu"
+        ev.isOpen ? t("placedOpenVerb") : t("placedHiddenVerb")
       );
     } else if (ev.type === "discard" && ev.cid) {
-      this.showLastPlayedCard(ev.seat, ev.cid, true, null, "attı");
+      this.showLastPlayedCard(ev.seat, ev.cid, true, null, t("discardedVerb"));
     }
   }
 
   private cardArtHtml(d: CardDef, kind: "card" | "thumb" | "toast" | "info"): string {
+    const ct = getCardText(d.id, this.state?.cfg);
     if (d.img) {
       if (kind === "thumb") {
-        return `<img class="played-row-thumb" src="${d.img}" alt="${d.name}" draggable="false" />`;
+        return `<img class="played-row-thumb" src="${d.img}" alt="${ct.name}" draggable="false" />`;
       }
       if (kind === "toast") {
-        return `<img class="action-toast-thumb" src="${d.img}" alt="${d.name}" />`;
+        return `<img class="action-toast-thumb" src="${d.img}" alt="${ct.name}" />`;
       }
       if (kind === "info") {
-        return `<img class="info-card-img" id="info-img" src="${d.img}" alt="${d.name}" />`;
+        return `<img class="info-card-img" id="info-img" src="${d.img}" alt="${ct.name}" />`;
       }
-      return `<img class="card-art" src="${d.img}" alt="${d.name}" draggable="false" />`;
+      return `<img class="card-art" src="${d.img}" alt="${ct.name}" draggable="false" />`;
     }
     const extraCls =
       kind === "thumb"
@@ -195,9 +198,9 @@ class KoalaGameApp {
             : "";
     const tag =
       kind === "card" || kind === "info"
-        ? `<span class="card-placeholder-tag">YENİ KART</span>`
+        ? `<span class="card-placeholder-tag">${t("newCardTag")}</span>`
         : "";
-    return `<div class="card-placeholder${extraCls}" style="--ph-color:${d.color}" aria-label="${d.name}">
+    return `<div class="card-placeholder${extraCls}" style="--ph-color:${d.color}" aria-label="${ct.name}">
       <span class="card-placeholder-icon">${d.icon}</span>
       ${tag}
     </div>`;
@@ -242,7 +245,7 @@ class KoalaGameApp {
       ? this.cardArtHtml(d, "thumb")
       : `<div class="played-row-back">🐨</div>`;
 
-    const cardLabel = visible ? d.name : "Gizli Kart";
+    const cardLabel = visible ? getCardText(cid, this.state?.cfg).name : t("hiddenCard");
 
     row.innerHTML = `
       ${thumbHtml}
@@ -368,29 +371,30 @@ class KoalaGameApp {
 
   private showHeroPreview(hid: HeroId, ownerName: string, charges: number) {
     const h = HERO_DEFS[hid];
+    const ht = getHeroText(hid);
     const box = $("hero-hover-preview");
     if (!h || !box) return;
     const statusText =
       h.kind === "passive"
-        ? "Pasif Yetenek"
+        ? t("passiveSkill")
         : charges > 0
-        ? `Kalan Hak: ${charges}`
-        : "Hak Tükendi";
+        ? `${t("chargesLeft")}: ${charges}`
+        : t("noCharges");
     box.style.setProperty("--hero-accent", h.color);
     box.innerHTML = `
       <div class="hero-hover-inner">
         <div class="hero-hover-head">
           <span class="hero-hover-icon">${h.icon}</span>
           <div>
-            <div class="hero-hover-name">${h.name}</div>
-            <div class="hero-hover-sub">${h.title}</div>
+            <div class="hero-hover-name">${ht.name}</div>
+            <div class="hero-hover-sub">${ht.title}</div>
           </div>
         </div>
         <div class="hero-hover-tags">
-          <span class="hero-hover-tag">${h.limitText}</span>
+          <span class="hero-hover-tag">${ht.limitText}</span>
           <span class="hero-hover-tag owner">${ownerName} • ${statusText}</span>
         </div>
-        <div class="hero-hover-desc">${h.desc}</div>
+        <div class="hero-hover-desc">${ht.desc}</div>
       </div>
     `;
     box.classList.remove("hidden");
@@ -538,15 +542,16 @@ class KoalaGameApp {
           (sel ? " selectable" : "") +
           (picked ? " selected-swap" : "");
         const heroDef = s.heroId ? HERO_DEFS[s.heroId] : null;
+        const heroText = s.heroId ? getHeroText(s.heroId) : null;
         const heroPills: string[] = [];
-        if (heroDef) {
+        if (heroDef && heroText) {
           heroPills.push(
-            `<span class="seat-hero-pill" style="--hero-accent:${heroDef.color}" title="${heroDef.name} — ${heroDef.title}">${heroDef.icon} ${heroDef.name}</span>`
+            `<span class="seat-hero-pill" style="--hero-accent:${heroDef.color}" title="${heroText.name} — ${heroText.title}">${heroDef.icon} ${heroText.name}</span>`
           );
         }
         if (s.hasHiddenBarrier) {
           heroPills.push(
-            `<span class="seat-barrier-pill" title="Koruyucu Gizli Kalkanı aktif">🛡️ Gizli Kalkan</span>`
+            `<span class="seat-barrier-pill">${t("hiddenBarrier")}</span>`
           );
         }
         const heroRowHtml = heroPills.length
@@ -591,7 +596,7 @@ class KoalaGameApp {
         if (c.known && c.targetName) extras.push(`🎯${c.targetName}`);
         if (!c.armed && st.cfg.arming) extras.push("⏳");
         if (c.muted) extras.push("🤫");
-        const label = def ? def.name : "Gizli Kart";
+        const label = def ? getCardText(c.id!, st.cfg).name : t("hiddenCard");
         chip.innerHTML = `<span>${c.visible ? "☀️" : "🌑"} ${label}${
           extras.length ? " " + extras.join(" ") : ""
         }</span>`;
@@ -669,19 +674,13 @@ class KoalaGameApp {
       const heroBtn = $("btn-hero-skill") as HTMLButtonElement;
       if (st.cfg.heroesEnabled && myS.heroId && HERO_DEFS[myS.heroId]) {
         const h = HERO_DEFS[myS.heroId];
+        const ht = getHeroText(myS.heroId);
         heroRow.classList.remove("hidden");
         heroBtn.style.setProperty("--hero-accent", h.color);
-        heroBtn.title = `${h.name} — ${h.title}: ${h.desc}`;
+        heroBtn.title = `${ht.name} — ${ht.title}: ${ht.desc}`;
 
-        let statusText = "";
-        if (h.id === "koruyucu") {
-          statusText = myS.heroUsedThisTurn ? "0/tur" : "1/tur";
-        } else if (h.kind === "passive") {
-          statusText = "Pasif";
-        } else {
-          statusText = String(myS.heroCharges);
-        }
-        heroBtn.textContent = `${h.icon} ${h.name} (${statusText})`;
+        const statusText = h.kind === "passive" ? t("passiveTag") : String(myS.heroCharges);
+        heroBtn.textContent = `${h.icon} ${ht.name} (${statusText})`;
 
         const baseTurnReady =
           g.cur === me &&
@@ -694,7 +693,7 @@ class KoalaGameApp {
 
         let canUseSkill = false;
         if (h.id === "koruyucu") {
-          canUseSkill = baseTurnReady && !myS.heroUsedThisTurn;
+          canUseSkill = baseTurnReady && myS.heroCharges > 0 && !myS.heroUsedThisTurn;
         } else if (h.id === "illuzyonist") {
           canUseSkill = baseTurnReady && myS.heroCharges > 0 && g.seats.some((s) => s.slot === null);
         } else if (h.id === "dilekci") {
@@ -740,39 +739,50 @@ class KoalaGameApp {
 
     // Prompt banner
     const myHandLimit = g.myHandLimit || HAND_LIMIT;
+    const isEn = getLang() === "en";
     if (!this.uiMode) {
       if (g.winner !== null) {
-        this.setPrompt(`🏆 ${g.winnerName} kazandı! (${g.cause})`, true);
+        this.setPrompt(
+          isEn ? `🏆 ${g.winnerName} won! (${g.cause})` : `🏆 ${g.winnerName} kazandı! (${g.cause})`,
+          true
+        );
       } else if (g.heroPickPhase) {
         this.setPrompt(
-          myS && !myS.heroId
-            ? "🦸 Bu el için 2 kahramandan 1'ini seç!"
-            : "⏳ Diğer oyuncular kahraman seçiyor...",
+          myS && !myS.heroId ? t("chooseHeroPrompt") : t("waitingHeroPick"),
           true
         );
       } else if (g.pendingDiscover) {
         this.setPrompt(
           g.pendingDiscover.seat === me
-            ? "✨ Dilekçi: Desteden eline alacağın 1 kartı seç!"
-            : "⏳ Dilekçi desteden kart seçiyor...",
+            ? t("discoverPrompt")
+            : isEn ? "⏳ Wisher is choosing a card..." : "⏳ Dilekçi desteden kart seçiyor...",
           true
         );
       } else if (g.pendingReact) {
         this.setPrompt(
           g.pendingReact.forMe
-            ? "🎩 TEPKİ: Yerine Çek oynayabilirsin!"
+            ? t("reactPromptMe")
+            : isEn
+            ? `⏳ ${g.pendingReact.seatName} is thinking about reacting...`
             : `⏳ ${g.pendingReact.seatName} tepki düşünüyor...`,
           true
         );
       } else if (g.awaitingDiscard && g.cur === me) {
+        const excess = g.myHand.length - myHandLimit;
         this.setPrompt(
-          `El limiti ${myHandLimit}! Elinden ${g.myHand.length - myHandLimit} kart seçip at.`,
+          isEn
+            ? `Hand limit ${myHandLimit}! Discard ${excess} card(s) from your hand.`
+            : `El limiti ${myHandLimit}! Elinden ${excess} kart seçip at.`,
           true
         );
       } else if (g.cur === me) {
-        this.setPrompt("Senin sıran! En fazla 1 Durum + 1 Hamle oynayıp turu bitirebilirsin.");
+        this.setPrompt(t("yourTurnPrompt"));
       } else {
-        this.setPrompt(`⏳ Sıra ${g.seats[g.cur].name} oyuncusunda...`);
+        this.setPrompt(
+          isEn
+            ? `⏳ ${g.seats[g.cur].name}'s turn...`
+            : `⏳ Sıra ${g.seats[g.cur].name} oyuncusunda...`
+        );
       }
     }
 
@@ -794,7 +804,7 @@ class KoalaGameApp {
     // Hero Picker Modal (Choose 1 of 2 Heroes)
     const heroPickBackdrop = $("hero-pick-backdrop");
     if (g.heroPickPhase && g.myHeroChoices.length > 0 && myS && !myS.heroId) {
-      const pickKey = `${matchRound}_${g.myHeroChoices.join(",")}`;
+      const pickKey = `${getLang()}_${matchRound}_${g.myHeroChoices.join(",")}`;
       if (this.heroPickShownKey !== pickKey) {
         this.heroPickShownKey = pickKey;
         const grid = $("hero-pick-grid");
@@ -802,16 +812,17 @@ class KoalaGameApp {
         for (const hid of g.myHeroChoices) {
           const h = HERO_DEFS[hid];
           if (!h) continue;
+          const ht = getHeroText(hid);
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "hero-choice-card";
           btn.style.setProperty("--hero-accent", h.color);
           btn.innerHTML = `
             <div class="hero-choice-icon">${h.icon}</div>
-            <div class="hero-choice-name">${h.name}</div>
-            <div class="hero-choice-title">${h.title}</div>
-            <span class="hero-limit-badge">${h.limitText}</span>
-            <div class="hero-choice-desc">${h.desc}</div>
+            <div class="hero-choice-name">${ht.name}</div>
+            <div class="hero-choice-title">${ht.title}</div>
+            <span class="hero-limit-badge">${ht.limitText}</span>
+            <div class="hero-choice-desc">${ht.desc}</div>
           `;
           btn.onclick = () => {
             heroPickBackdrop.classList.remove("open");
@@ -830,7 +841,7 @@ class KoalaGameApp {
     // Dilekçi Discover Modal (Pick 1 of 3 Cards)
     const discoverBackdrop = $("discover-backdrop");
     if (g.pendingDiscover && g.pendingDiscover.seat === me && g.pendingDiscover.options.length > 0) {
-      const discKey = `${g.turns}_${g.pendingDiscover.options.join(",")}`;
+      const discKey = `${getLang()}_${g.turns}_${g.pendingDiscover.options.join(",")}`;
       if (this.discoverShownKey !== discKey) {
         this.discoverShownKey = discKey;
         const grid = $("discover-grid");
@@ -838,8 +849,8 @@ class KoalaGameApp {
         g.pendingDiscover.options.forEach((cid, idx) => {
           const d = CARD_DEFS[cid];
           if (!d) return;
-          const desc = d.group === "status" ? (d.hiddenOnly ? d.hidden : d.open) : d.desc;
-          const typeLabel = d.group === "status" ? "DURUM" : "HAMLE";
+          const ct = getCardText(cid, st.cfg);
+          const desc = d.group === "status" ? (d.hiddenOnly ? ct.hidden : ct.open) : ct.desc;
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "discover-card";
@@ -847,11 +858,11 @@ class KoalaGameApp {
           btn.innerHTML = `
             <div class="card-inner">
               <div class="card-banner">
-                <span class="card-title-text">${d.name}</span>
+                <span class="card-title-text">${ct.name}</span>
               </div>
               <div class="card-art-wrap">
                 ${this.cardArtHtml(d, "card")}
-                <span class="card-type-ribbon">${typeLabel}</span>
+                <span class="card-type-ribbon">${ct.ribbon}</span>
               </div>
               <div class="card-desc">${desc || ""}</div>
             </div>
@@ -1074,7 +1085,7 @@ class KoalaGameApp {
     const playableFlags = cards.map((cid) =>
       discardMode || dilekciPick || this.canPlayCard(cid) ? "1" : "0"
     );
-    const handKey = `${cards.join(",")}|${playableFlags.join("")}|${
+    const handKey = `${getLang()}|${cards.join(",")}|${playableFlags.join("")}|${
       discardMode ? "D" : dilekciPick ? "P" : "N"
     }`;
 
@@ -1111,18 +1122,18 @@ class KoalaGameApp {
       card.style.setProperty("--card-z", String(idx + 1));
       card.style.setProperty("--card-accent", d.color);
 
-      const desc = d.group === "status" ? (d.hiddenOnly ? d.hidden : d.open) : d.desc;
-      const typeLabel = d.group === "status" ? "DURUM" : "HAMLE";
+      const ct = getCardText(cid, this.state?.cfg);
+      const desc = d.group === "status" ? (d.hiddenOnly ? ct.hidden : ct.open) : ct.desc;
 
       card.innerHTML = `
         <div class="card-inner">
           <div class="card-banner">
-            <span class="card-title-text">${d.name}</span>
+            <span class="card-title-text">${ct.name}</span>
           </div>
           <div class="card-art-wrap">
-            <button type="button" class="card-info-btn" title="Kart bilgisi">i</button>
+            <button type="button" class="card-info-btn" title="${ct.name}">i</button>
             ${this.cardArtHtml(d, "card")}
-            <span class="card-type-ribbon">${typeLabel}</span>
+            <span class="card-type-ribbon">${ct.ribbon}</span>
           </div>
           <div class="card-desc">${desc || ""}</div>
         </div>
@@ -1296,28 +1307,29 @@ class KoalaGameApp {
       if (d.hiddenOnly) {
         this.pickStatusOwner(cid, false);
       } else {
+        const ct = getCardText(cid, this.state?.cfg);
         this.openModal(
-          `🃏 ${d.name} — Nasıl Oynansın?`,
-          "Açık oynarsan herkes görür ama güçlendirilmiş etkisi çalışır; gizli oynarsan rakipler göremez.",
+          `🃏 ${ct.name} — ${t("howToPlayTitle")}`,
+          t("howToPlayDesc"),
           [
             {
-              label: "☀️ Açık Oyna (Güçlü)",
-              sub: d.open,
+              label: t("playOpenOpt"),
+              sub: ct.open,
               onClick: () => {
                 this.closeModal();
                 this.pickStatusOwner(cid, true);
               },
             },
             {
-              label: "🌑 Gizli Oyna (Zayıf / Blöf)",
-              sub: d.hidden,
+              label: t("playHiddenOpt"),
+              sub: ct.hidden,
               onClick: () => {
                 this.closeModal();
                 this.pickStatusOwner(cid, false);
               },
             },
           ],
-          [{ label: "İptal", onClick: () => this.closeModal() }]
+          [{ label: t("cancelBtn"), onClick: () => this.closeModal() }]
         );
       }
       return;
@@ -1442,34 +1454,31 @@ class KoalaGameApp {
   private showCardInfo(cid: CardId, slotView: SlotView | null = null) {
     const d = CARD_DEFS[cid];
     if (!d) return;
+    const ct = getCardText(cid, this.state?.cfg);
     $("info-media").innerHTML = this.cardArtHtml(d, "info");
-    $("info-title").textContent = d.name;
-    const typeLabel = d.group === "status" ? "Durum Kartı" : "Hamle Kartı";
-    $("info-badges").innerHTML = `<span class="soft-pill" style="background:${d.color};color:#1e2520">${typeLabel}</span><span class="soft-pill">Destede ×${d.count}</span>`;
+    $("info-title").textContent = ct.name;
+    $("info-badges").innerHTML = `<span class="soft-pill" style="background:${d.color};color:#1e2520">${ct.typeLabel}</span><span class="soft-pill">${t("deckCountLabel")} ×${d.count}</span>`;
 
     if (d.group === "status") {
-      $("info-placement").textContent = d.selfOnly
-        ? "📍 Sadece kendi önüne konur"
-        : "📍 Kendi önüne veya rakibin boş slotuna konur";
+      $("info-placement").textContent = d.selfOnly ? t("selfOnlyPlace") : t("anySlotPlace");
       let html = "";
-      if (!d.hiddenOnly) html += `<div class="info-box"><b>☀️ Açık (Güçlü):</b>${d.open}</div>`;
-      html += `<div class="info-box"><b>🌑 Gizli (Zayıf / Blöf):</b>${d.hidden}</div>`;
+      if (!d.hiddenOnly) html += `<div class="info-box"><b>${t("openStrong")}</b>${ct.open}</div>`;
+      html += `<div class="info-box"><b>${t("hiddenWeak")}</b>${ct.hidden}</div>`;
       if (slotView) {
+        const isEn = getLang() === "en";
         const durum = slotView.visible
           ? slotView.strong
-            ? "Açık (Güçlü)"
-            : "Sonradan açıldı (Zayıf)"
-          : "Gizli (Zayıf)";
-        html += `<div class="info-box highlight"><b>📌 Şu Anki Durum:</b>${durum}${
-          slotView.muted ? " • Susturuldu" : ""
-        }${!slotView.armed && this.state?.cfg.arming ? " • Hazırlanıyor" : ""}</div>`;
+            ? isEn ? "Open (Strong)" : "Açık (Güçlü)"
+            : isEn ? "Revealed (Weak)" : "Sonradan açıldı (Zayıf)"
+          : isEn ? "Hidden (Weak)" : "Gizli (Zayıf)";
+        html += `<div class="info-box highlight"><b>${t("currentStatus")}</b>${durum}${
+          slotView.muted ? (isEn ? " • Silenced" : " • Susturuldu") : ""
+        }${!slotView.armed && this.state?.cfg.arming ? (isEn ? " • Arming" : " • Hazırlanıyor") : ""}</div>`;
       }
       $("info-content").innerHTML = html;
     } else {
-      $("info-placement").textContent = d.isReaction
-        ? "⚡ Sıran olmasa bile hasar anında oynanabilir."
-        : "🎯 Turunda en fazla 1 Hamle Kartı oynayabilirsin.";
-      $("info-content").innerHTML = `<div class="info-box"><b>📜 Etki:</b>${d.desc}</div>`;
+      $("info-placement").textContent = d.isReaction ? t("reactionPlace") : t("actionPlace");
+      $("info-content").innerHTML = `<div class="info-box"><b>${t("effectLabel")}</b>${ct.desc}</div>`;
     }
     $("info-backdrop").classList.add("open");
   }
@@ -1555,7 +1564,120 @@ class KoalaGameApp {
     this.setMenuOpen(false);
   }
 
+  private applyLanguage() {
+    const isEn = getLang() === "en";
+    document.documentElement.lang = getLang();
+    document.title = isEn ? "🐨 Koala Bluff — 3D Table (v0.6)" : "🐨 Koala Blöf — 3D Masa (v0.6)";
+
+    // Language toggle buttons
+    $("btn-lang").textContent = t("langBtn");
+    $("btn-home-lang").textContent = t("langBtn");
+
+    // Top HUD & Menu
+    const menuTriggerSpans = document.querySelectorAll("#btn-menu-toggle span");
+    if (menuTriggerSpans[1]) menuTriggerSpans[1].textContent = t("menu");
+    $("btn-drawer").textContent = t("logBtn");
+    $("btn-mode-solo").textContent = t("soloMode");
+    $("btn-mode-online").textContent = t("onlineMode");
+    $("btn-home").textContent = t("homeBtn");
+    $("btn-new-game").textContent = t("newRoundBtn");
+    $("btn-copy-link").textContent = t("inviteLinkBtn");
+    $("btn-settings").textContent = t("rulesBtn");
+    $("btn-gallery").textContent = t("galleryBtn");
+    $("btn-home-gallery").textContent = t("galleryBtn");
+
+    // Sync theme label with current language
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    const themeLabel = isDark ? t("lightTheme") : t("darkTheme");
+    $("btn-theme").textContent = themeLabel;
+    $("btn-home-theme").textContent = themeLabel;
+
+    // Home screen
+    const homeBadge = document.querySelector(".home-badge");
+    if (homeBadge) homeBadge.textContent = t("homeBadge");
+    const homeTitle = document.querySelector(".home-title");
+    if (homeTitle) homeTitle.textContent = t("homeTitle");
+    const homeSub = document.querySelector(".home-sub");
+    if (homeSub) homeSub.innerHTML = t("homeSub");
+    const soloH3 = document.querySelector(".mode-card.solo h3");
+    if (soloH3) soloH3.textContent = t("homeSoloTitle");
+    const soloP = document.querySelector(".mode-card.solo p");
+    if (soloP) soloP.textContent = t("homeSoloDesc");
+    const multiH3 = document.querySelector(".mode-card.multi h3");
+    if (multiH3) multiH3.textContent = t("homeMultiTitle");
+    const multiP = document.querySelector(".mode-card.multi p");
+    if (multiP) multiP.textContent = t("homeMultiDesc");
+    const multiInfo = document.querySelector(".home-count-row.muted-info span");
+    if (multiInfo) multiInfo.textContent = t("homeMultiInfo");
+    $("btn-home-solo").textContent = t("startSoloBtn");
+    $("btn-home-online").textContent = t("enterOnlineBtn");
+
+    // Online landing / lobby
+    const onlineH2 = document.querySelector("#view-landing h2");
+    if (onlineH2) onlineH2.textContent = t("onlineTitle");
+    const onlineP = document.querySelector("#view-landing p");
+    if (onlineP) onlineP.innerHTML = t("onlineDesc");
+    $("btn-online-back").textContent = t("backBtn");
+    ($("inp-name") as HTMLInputElement).placeholder = t("namePlaceholder");
+    $("btn-create").textContent = t("createRoomBtn");
+    const divider = document.querySelector("#view-landing .divider");
+    if (divider) divider.textContent = t("orJoin");
+    ($("inp-code") as HTMLInputElement).placeholder = t("codePlaceholder");
+    $("btn-join").textContent = t("joinBtn");
+    $("btn-lobby-copy").textContent = t("copyLinkBtn");
+    $("btn-add-bot").textContent = t("addBotBtn");
+    $("btn-rem-bot").textContent = t("remBotBtn");
+    $("btn-open-cfg").textContent = t("rulesBtn");
+    $("wait-host-msg").textContent = t("waitHostMsg");
+
+    // Bottom dock & controls
+    $("chip-status").textContent = t("statusLimitChip");
+    $("chip-action").textContent = t("actionLimitChip");
+    $("btn-end-turn").textContent = t("endTurnBtn");
+    $("btn-cancel").textContent = t("cancelBtn");
+
+    // Drawer & modals
+    const drawerTitle = document.querySelector(".drawer-header span");
+    if (drawerTitle) drawerTitle.textContent = t("drawerTitle");
+    $("btn-reset-score").textContent = t("resetBtn");
+    ($("inp-chat") as HTMLInputElement).placeholder = t("chatPlaceholder");
+    $("btn-send-chat").textContent = t("sendBtn");
+    $("btn-info-close").textContent = t("gotItBtn");
+    $("btn-settings-close").textContent = t("closeBtn");
+    $("btn-settings-apply").textContent = t("saveApplyBtn");
+
+    const heroPickH2 = document.querySelector("#hero-pick-backdrop h2");
+    if (heroPickH2) heroPickH2.textContent = t("heroPickTitle");
+    const heroPickP = document.querySelector("#hero-pick-backdrop p");
+    if (heroPickP) heroPickP.textContent = t("heroPickSub");
+    const discH2 = document.querySelector("#discover-backdrop h2");
+    if (discH2) discH2.textContent = t("discoverTitle");
+    const discP = document.querySelector("#discover-backdrop p");
+    if (discP) discP.textContent = t("discoverSub");
+
+    // On/Off select options
+    for (const selId of ["home-heroes", "lobby-heroes", "set-heroes"]) {
+      const sel = $(selId) as HTMLSelectElement | null;
+      if (sel && sel.options.length >= 2) {
+        sel.options[0].textContent = t("on");
+        sel.options[1].textContent = t("off");
+      }
+    }
+
+    // Re-render current view so cards, heroes, badges, and prompts update live
+    this.lastHandKey = "";
+    if (this.state) this.render();
+  }
+
   private bindEvents() {
+    // Language switcher (TR / EN)
+    const toggleLang = () => {
+      setLang(getLang() === "tr" ? "en" : "tr");
+      this.applyLanguage();
+    };
+    $("btn-lang").onclick = toggleLang;
+    $("btn-home-lang").onclick = toggleLang;
+
     // Hover own hero skill button to preview hero card on the right
     $("btn-hero-skill").onmouseenter = () => {
       const g = this.state?.game;
