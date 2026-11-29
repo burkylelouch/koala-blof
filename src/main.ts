@@ -171,6 +171,14 @@ class KoalaGameApp {
       );
     } else if (ev.type === "discard" && ev.cid) {
       this.showLastPlayedCard(ev.seat, ev.cid, true, null, t("discardedVerb"));
+    } else if (ev.type === "destroy_slot") {
+      this.showLastPlayedCard(
+        ev.seat,
+        ev.cid || "sahte",
+        Boolean(ev.visible && ev.cid),
+        null,
+        t("clearedVerb")
+      );
     }
   }
 
