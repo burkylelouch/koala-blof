@@ -123,7 +123,7 @@ class Room {
     this.code = code;
     this.createdAt = Date.now();
     this.lastActivity = Date.now();
-    this.cfg = { maxHp: 4, cap: 3, dmgToplu: 1, arming: true, tiebreak: "cur", winnerStartsK1: true, selfClear: true, totalRounds: 10, heroesEnabled: true };
+    this.cfg = { maxHp: 4, cap: 3, dmgToplu: 1, arming: true, tiebreak: "cur", winnerStartsK1: true, selfClear: true, totalRounds: 10, heroesEnabled: true, botDifficulty: "normal" };
     this.matchRound = 0;
     this.members = []; // { id, token, name, isBot, connected, wins }
     this.hostId = null;
@@ -726,12 +726,23 @@ class Room {
           this.drawCards(v, 2);
           return;
         }
-      } else if (h !== v && G.hp[v] - amt <= 0) {
-        G.hand[h].splice(G.hand[h].indexOf("yerine_cek"), 1);
-        G.discard.push("yerine_cek");
-        this.addLog(`🎩 ${G.seats[h].name} Yerine Çek ile ${G.seats[v].name}'nin kazanmasını engelledi!`, "hit");
-        this.drawCards(v, 2);
-        return;
+      } else if (h !== v) {
+        const isLethal = G.hp[v] - amt <= 0;
+        const shouldReact = this.cfg.botDifficulty === "easy"
+          ? (isLethal ? Math.random() < 0.45 : Math.random() < 0.2)
+          : isLethal;
+        if (shouldReact) {
+          G.hand[h].splice(G.hand[h].indexOf("yerine_cek"), 1);
+          G.discard.push("yerine_cek");
+          this.addLog(
+            isLethal
+              ? `🎩 ${G.seats[h].name} Yerine Çek ile ${G.seats[v].name}'nin kazanmasını engelledi!`
+              : `🎩 ${G.seats[h].name} Yerine Çek oynadı! ${G.seats[v].name} hasar yerine 2 kart çekti.`,
+            "hit"
+          );
+          this.drawCards(v, 2);
+          return;
+        }
       }
     }
 
@@ -1120,39 +1131,121 @@ class Room {
         }
       }
     }
+    if (cands.length === 0) return null;
+
+    if (this.cfg.botDifficulty === "easy") {
+      const scored = cands.map(cd => {
+        const v = this.makeView(me);
+        this.dryPlay(v, me, cd.cid, cd.arg);
+        return { cd, sc: this.evalView(v, me) + cd.bonus };
+      });
+
+      const winCands = scored.filter(x => x.sc >= 9.5);
+      if (winCands.length > 0) {
+        if (Math.random() >= 0.4) {
+          return winCands[Math.floor(Math.random() * winCands.length)].cd;
+        }
+      } else if (Math.random() < 0.25) {
+        return null;
+      }
+
+      let pool = scored;
+      if (Math.random() < 0.7) {
+        const safeCands = scored.filter(x => x.sc > -9.5);
+        if (safeCands.length > 0) pool = safeCands;
+      }
+
+      if (Math.random() < 0.65) {
+        return pool[Math.floor(Math.random() * pool.length)].cd;
+      }
+
+      let bestNoisy = -Infinity;
+      let bestCands = [];
+      for (const item of pool) {
+        const noisy = item.sc + (Math.random() - 0.5) * 0.28;
+        if (noisy > bestNoisy + 1e-6) {
+          bestNoisy = noisy;
+          bestCands = [item.cd];
+        } else if (noisy >= bestNoisy - 1e-6) {
+          bestCands.push(item.cd);
+        }
+      }
+      return bestCands.length > 0 ? bestCands[Math.floor(Math.random() * bestCands.length)] : null;
+    }
+
     const base = this.evalView(this.makeView(me), me);
-    let best = null, bestSc = base + 1e-9;
+    let bestSc = -Infinity;
+    let bestList = [];
     for (const cd of cands) {
       const v = this.makeView(me);
       this.dryPlay(v, me, cd.cid, cd.arg);
       const sc = this.evalView(v, me) + cd.bonus;
-      if (sc > bestSc) { bestSc = sc; best = cd; }
+      if (sc > bestSc + 1e-6) {
+        bestSc = sc;
+        bestList = [cd];
+      } else if (sc >= bestSc - 1e-6) {
+        bestList.push(cd);
+      }
     }
-    return best;
+    if (bestList.length === 0 || bestSc <= base + 1e-9) return null;
+    return bestList[Math.floor(Math.random() * bestList.length)];
   }
 
   async runBotTurn(me) {
     const G = this.G;
     if (!G || G.winner !== null || G.cur !== me) return;
     try {
+      const isEasy = this.cfg.botDifficulty === "easy";
       let didHero = false;
       const hid = G.heroId[me];
       if (this.cfg.heroesEnabled && hid && !G.heroUsedThisTurn[me]) {
         if (hid === "koruyucu" && G.heroCharges[me] > 0) {
-          let lowestOpp = -1, lowestHp = Infinity;
-          for (let p = 0; p < G.n; p++) {
-            if (p !== me && G.hp[p] < lowestHp) { lowestHp = G.hp[p]; lowestOpp = p; }
-          }
-          if (lowestOpp >= 0 && lowestHp <= Math.max(2, this.cfg.maxHp - 1)) {
-            didHero = this.useHeroSkill(me, lowestOpp);
+          if (isEasy && Math.random() < 0.5) {
+            const randTarget = Math.floor(Math.random() * G.n);
+            didHero = this.useHeroSkill(me, randTarget);
+          } else {
+            let lowestHp = Infinity;
+            let lowestOpps = [];
+            for (let p = 0; p < G.n; p++) {
+              if (p === me) continue;
+              if (G.hp[p] < lowestHp) {
+                lowestHp = G.hp[p];
+                lowestOpps = [p];
+              } else if (G.hp[p] === lowestHp) {
+                lowestOpps.push(p);
+              }
+            }
+            if (lowestOpps.length > 0 && lowestHp <= Math.max(2, this.cfg.maxHp - 1)) {
+              const target = lowestOpps[Math.floor(Math.random() * lowestOpps.length)];
+              didHero = this.useHeroSkill(me, target);
+            }
           }
         } else if (hid === "illuzyonist" && G.heroCharges[me] > 0 && Math.random() < 0.55) {
-          const emptyOpps = Array.from({ length: G.n }, (_, i) => i).filter(i => i !== me && G.slot[i] === null);
-          const target = emptyOpps.length ? emptyOpps.sort((a, b) => G.hp[a] - G.hp[b])[0] : (G.slot[me] === null ? me : -1);
+          let target = -1;
+          if (isEasy) {
+            const emptyAll = Array.from({ length: G.n }, (_, i) => i).filter(i => G.slot[i] === null);
+            if (emptyAll.length > 0) target = emptyAll[Math.floor(Math.random() * emptyAll.length)];
+          } else {
+            const emptyOpps = Array.from({ length: G.n }, (_, i) => i).filter(i => i !== me && G.slot[i] === null);
+            if (emptyOpps.length > 0) {
+              const minHp = Math.min(...emptyOpps.map(p => G.hp[p]));
+              const tied = emptyOpps.filter(p => G.hp[p] === minHp);
+              target = tied[Math.floor(Math.random() * tied.length)];
+            } else if (G.slot[me] === null) {
+              target = me;
+            }
+          }
           if (target >= 0) didHero = this.useHeroSkill(me, target);
         } else if (hid === "dilekci" && G.heroCharges[me] > 0 && G.hand[me].length > 0) {
-          const lowIdx = G.hand[me].findIndex(c => c === "sahte" || c === "bak");
-          if (lowIdx >= 0) didHero = this.useHeroSkill(me, lowIdx);
+          if (isEasy) {
+            if (Math.random() < 0.6) {
+              const randIdx = Math.floor(Math.random() * G.hand[me].length);
+              didHero = this.useHeroSkill(me, randIdx);
+            }
+          } else {
+            const lowIdx = G.hand[me].findIndex(c => c === "sahte" || c === "bak");
+            if (lowIdx >= 0) didHero = this.useHeroSkill(me, lowIdx);
+          }
         }
         if (didHero) {
           await new Promise(r => setTimeout(r, 400));
@@ -1173,8 +1266,8 @@ class Room {
       }
 
       if (this.cfg.heroesEnabled && hid === "doktor" && G.heroCharges[me] > 0 && !G.heroUsedThisTurn[me] && G.hp[me] < this.cfg.maxHp) {
-        const nextAc = this.botChoose(me, "action");
-        if (nextAc && this.useHeroSkill(me)) {
+        const shouldDoktor = isEasy ? Math.random() < 0.5 : Boolean(this.botChoose(me, "action"));
+        if (shouldDoktor && this.useHeroSkill(me)) {
           didHero = true;
           await new Promise(r => setTimeout(r, 400));
           if (!this.G || this.G !== G || G.winner !== null) return;
@@ -1359,6 +1452,7 @@ const server = http.createServer(async (req, res) => {
               ? Number(body.cfg.totalRounds)
               : (room.cfg.totalRounds || 10),
             heroesEnabled: body.cfg.heroesEnabled !== false,
+            botDifficulty: body.cfg.botDifficulty === "easy" ? "easy" : "normal",
           };
         }
         room.startGame();

@@ -58,6 +58,8 @@ export interface CardDef {
   hidden?: string;
 }
 
+export type BotDifficulty = "easy" | "normal";
+
 export interface GameConfig {
   maxHp: number;
   cap: number;
@@ -68,6 +70,7 @@ export interface GameConfig {
   selfClear: boolean;
   totalRounds: 5 | 10 | 15;
   heroesEnabled: boolean;
+  botDifficulty: BotDifficulty;
 }
 
 export interface SlotView {

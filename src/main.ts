@@ -5,6 +5,7 @@ import { OnlineClient } from "./onlineClient";
 import { CozyTableScene, type ProjectedSeat } from "./scene/CozyTableScene";
 import { SoloEngine } from "./soloEngine";
 import type {
+  BotDifficulty,
   CardDef,
   CardId,
   GameConfig,
@@ -324,6 +325,17 @@ class KoalaGameApp {
     for (const id of ["home-heroes", "lobby-heroes", "set-heroes"]) {
       const el = $(id) as HTMLSelectElement | null;
       if (el && el.value !== v) el.value = v;
+    }
+  }
+
+  private parseBotDifficulty(val: string | undefined): BotDifficulty {
+    return val === "easy" ? "easy" : "normal";
+  }
+
+  private syncBotDifficultySelectors(diff: BotDifficulty) {
+    for (const id of ["home-bot-difficulty", "lobby-bot-difficulty", "set-bot-difficulty"]) {
+      const el = $(id) as HTMLSelectElement | null;
+      if (el && el.value !== diff) el.value = diff;
     }
   }
 
@@ -1542,6 +1554,7 @@ class KoalaGameApp {
       selfClear: ($("set-self-clear") as HTMLSelectElement).value === "1",
       totalRounds: this.parseTotalRounds(($("set-total-rounds") as HTMLSelectElement).value),
       heroesEnabled: ($("set-heroes") as HTMLSelectElement).value === "1",
+      botDifficulty: this.parseBotDifficulty(($("set-bot-difficulty") as HTMLSelectElement).value),
     };
   }
 
@@ -1672,6 +1685,21 @@ class KoalaGameApp {
       }
     }
 
+    // Bot Difficulty labels & select options
+    const homeBotLbl = $("lbl-home-bot-diff");
+    if (homeBotLbl) homeBotLbl.textContent = t("botDiffLabel");
+    const lobbyBotLbl = $("lbl-lobby-bot-diff");
+    if (lobbyBotLbl) lobbyBotLbl.textContent = t("setBotDiff");
+    const setBotLbl = $("lbl-set-bot-diff");
+    if (setBotLbl) setBotLbl.textContent = t("setBotDiff");
+    for (const selId of ["home-bot-difficulty", "lobby-bot-difficulty", "set-bot-difficulty"]) {
+      const sel = $(selId) as HTMLSelectElement | null;
+      if (sel && sel.options.length >= 2) {
+        sel.options[0].textContent = t("diffEasy");
+        sel.options[1].textContent = t("diffNormal");
+      }
+    }
+
     // Re-render current view so cards, heroes, badges, and prompts update live
     this.lastHandKey = "";
     if (this.state) this.render();
@@ -1710,16 +1738,28 @@ class KoalaGameApp {
       };
     }
 
+    // Sync all Bot Zorluğu selectors (Home, Lobby, Rules modal)
+    for (const id of ["home-bot-difficulty", "lobby-bot-difficulty", "set-bot-difficulty"]) {
+      ($(id) as HTMLSelectElement).onchange = (e) => {
+        const diff = this.parseBotDifficulty((e.target as HTMLSelectElement).value);
+        this.syncBotDifficultySelectors(diff);
+      };
+    }
+
     // Home Screen mode selection
     $("btn-home-solo").onclick = () => {
       const n = parseInt(($("home-player-count") as HTMLSelectElement).value, 10) || 6;
       const rounds = this.parseTotalRounds(($("home-total-rounds") as HTMLSelectElement).value);
       const heroesEnabled = ($("home-heroes") as HTMLSelectElement).value === "1";
+      const botDifficulty = this.parseBotDifficulty(
+        ($("home-bot-difficulty") as HTMLSelectElement).value
+      );
       ($("player-count") as HTMLSelectElement).value = String(n);
       this.syncRoundSelectors(rounds);
       this.syncHeroesSelectors(heroesEnabled);
+      this.syncBotDifficultySelectors(botDifficulty);
       this.solo.playerCount = n;
-      this.solo.cfg = { ...this.solo.cfg, totalRounds: rounds, heroesEnabled };
+      this.solo.cfg = { ...this.solo.cfg, totalRounds: rounds, heroesEnabled, botDifficulty };
       this.lastHandKey = "";
       this.prevHandLength = 0;
       this.winnerShownKey = null;
@@ -1812,6 +1852,7 @@ class KoalaGameApp {
       const cfg = this.getCfgFromUI();
       this.syncRoundSelectors(cfg.totalRounds);
       this.syncHeroesSelectors(cfg.heroesEnabled);
+      this.syncBotDifficultySelectors(cfg.botDifficulty);
       $("settings-backdrop").classList.remove("open");
       if (this.mode === "solo") {
         this.winnerShownKey = null;
@@ -1858,8 +1899,12 @@ class KoalaGameApp {
       const cfg = this.getCfgFromUI();
       cfg.totalRounds = this.parseTotalRounds(($("lobby-rounds") as HTMLSelectElement).value);
       cfg.heroesEnabled = ($("lobby-heroes") as HTMLSelectElement).value === "1";
+      cfg.botDifficulty = this.parseBotDifficulty(
+        ($("lobby-bot-difficulty") as HTMLSelectElement).value
+      );
       this.syncRoundSelectors(cfg.totalRounds);
       this.syncHeroesSelectors(cfg.heroesEnabled);
+      this.syncBotDifficultySelectors(cfg.botDifficulty);
       this.winnerShownKey = null;
       void this.online
         .startGame(cfg)
