@@ -1097,8 +1097,8 @@ export class SoloEngine {
           const shouldReact =
             this.cfg.botDifficulty === "easy"
               ? isLethal
-                ? Math.random() < (victimIsHuman ? 0.25 : 0.45)
-                : Math.random() < (victimIsHuman ? 0.1 : 0.2)
+                ? Math.random() < (victimIsHuman ? 0.35 : 0.45)
+                : Math.random() < (victimIsHuman ? 0.15 : 0.2)
               : isLethal;
           if (shouldReact) {
             G.hand[h].splice(cardPos, 1);
@@ -1800,8 +1800,8 @@ export class SoloEngine {
         };
       });
 
-      // Low-probability (~20%) subtle human-favorable blunder in Easy mode
-      if (me !== G.human && Math.random() < 0.2) {
+      // Low-probability (~10%) subtle human-favorable blunder in Easy mode
+      if (me !== G.human && Math.random() < 0.1) {
         const baseHuman = this.evalView(this.makeView(me), G.human);
         const allowLethalHelp = Math.random() < 0.35;
         const helpful = scored
