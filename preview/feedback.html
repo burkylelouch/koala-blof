@@ -931,15 +931,17 @@
         </div>
         <div class="toolbar-actions">
           <button type="button" id="btn-refresh" class="pill-btn">🔄 Yenile</button>
-          <button type="button" id="btn-export-json" class="pill-btn">⬇️ JSON İndir</button>
-          <button type="button" id="btn-export-csv" class="pill-btn">📊 CSV İndir</button>
+          <button type="button" id="btn-save-file" class="pill-btn primary">💾 Tek Dosyaya Kaydet (CSV)</button>
+          <button type="button" id="btn-export-json" class="pill-btn">⬇️ JSON Yedek</button>
+          <button type="button" id="btn-import-json" class="pill-btn">📂 Yedek Yükle</button>
+          <input type="file" id="import-json-input" accept=".json,application/json" class="hidden" />
           <button type="button" id="btn-logout" class="pill-btn danger">🔒 Çıkış</button>
         </div>
       </div>
 
       <div class="backup-notice" role="note">
         <span class="backup-notice-ico" aria-hidden="true">💾</span>
-        <span>Render Free planında disk geçicidir: geri bildirimleri kalıcı olarak arşivlemek istersen Manual Deploy öncesinde <strong>JSON İndir</strong> veya <strong>CSV İndir</strong> ile yedek almayı unutma.</span>
+        <span>Gelen tüm geri bildirimler bu tarayıcıda <strong>otomatik arşivlenir</strong> (Render yeniden başlasa bile kaybolmaz). <strong>Tek Dosyaya Kaydet (CSV)</strong> ile bilgisayarında tek bir <code>koala-blof-feedbacks.csv</code> dosyası seçip her seferinde aynı dosyanın üzerine güncelleyebilirsin.</span>
       </div>
 
       <!-- KPI CARDS -->
@@ -1016,6 +1018,7 @@
   <script>
     (() => {
       const STORAGE_KEY = "koala-fb-key";
+      const ARCHIVE_KEY = "koala-fb-archive";
       const THEME_KEY = "koala-theme";
 
       const CATEGORY_META = {
@@ -1053,9 +1056,13 @@
       const dashboard = document.getElementById("dashboard");
       const lastSyncText = document.getElementById("last-sync-text");
       const btnRefresh = document.getElementById("btn-refresh");
+      const btnSaveFile = document.getElementById("btn-save-file");
       const btnExportJson = document.getElementById("btn-export-json");
-      const btnExportCsv = document.getElementById("btn-export-csv");
+      const btnImportJson = document.getElementById("btn-import-json");
+      const importJsonInput = document.getElementById("import-json-input");
       const btnLogout = document.getElementById("btn-logout");
+
+      let savedFileHandle = null;
 
       const kpiTotal = document.getElementById("kpi-total");
       const kpiTotalSub = document.getElementById("kpi-total-sub");
@@ -1172,6 +1179,51 @@
         });
       }
 
+      function loadArchive() {
+        try {
+          const raw = localStorage.getItem(ARCHIVE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function saveArchive(items) {
+        try {
+          const clean = items.slice(0, 2000).map((it) => ({
+            id: it.id,
+            createdAt: it.createdAt,
+            name: it.name,
+            category: it.category,
+            rating: it.rating ?? null,
+            message: it.message,
+            lang: it.lang || "tr",
+            mode: it.mode || "solo",
+            status: it.status || "new",
+          }));
+          localStorage.setItem(ARCHIVE_KEY, JSON.stringify(clean));
+        } catch (_) { /* ignore quota */ }
+      }
+
+      function mergeWithArchive(serverItems) {
+        const liveIds = new Set(serverItems.map((it) => it.id));
+        const byId = new Map();
+        loadArchive().forEach((old) => {
+          if (old && old.id) {
+            byId.set(old.id, { ...old, _archived: !liveIds.has(old.id) });
+          }
+        });
+        serverItems.forEach((live) => {
+          if (live && live.id) {
+            byId.set(live.id, { ...live, _archived: false });
+          }
+        });
+        const merged = sortItemsNewestFirst(Array.from(byId.values()));
+        saveArchive(merged);
+        return merged;
+      }
+
       async function fetchFeedbacks(key, { silent = false } = {}) {
         state.loading = true;
         btnRefresh.disabled = true;
@@ -1202,7 +1254,7 @@
           const data = await res.json();
           const items = Array.isArray(data && data.items) ? data.items : [];
           state.adminKey = key;
-          state.items = sortItemsNewestFirst(items);
+          state.items = mergeWithArchive(items);
           state.lastSync = new Date();
           sessionStorage.setItem(STORAGE_KEY, key);
 
@@ -1220,6 +1272,16 @@
       }
 
       async function updateItemStatus(id, newStatus, cardEl) {
+        const target = state.items.find((it) => it.id === id);
+        if (target && target._archived) {
+          state.items = state.items.map((it) => (it.id === id ? { ...it, status: newStatus } : it));
+          saveArchive(state.items);
+          renderDashboard();
+          const stMeta = STATUS_META[newStatus];
+          showToast(`Arşiv durumu güncellendi: ${stMeta ? stMeta.label : newStatus}`);
+          return;
+        }
+
         const buttons = cardEl.querySelectorAll("button");
         buttons.forEach((b) => { b.disabled = true; });
 
@@ -1237,18 +1299,19 @@
             showAuthGate("Oturum süresi doldu veya anahtar geçersiz (401). Lütfen tekrar giriş yap.");
             return;
           }
-          if (!res.ok) {
+          if (!res.ok && res.status !== 404) {
             showToast(`Durum güncellenemedi (${res.status})`, true);
             buttons.forEach((b) => { b.disabled = false; });
             return;
           }
 
-          const data = await res.json();
-          const updated = data && data.item ? data.item : null;
+          const data = res.ok ? await res.json() : null;
+          const updated = data && data.item ? { ...data.item, _archived: false } : null;
           state.items = state.items.map((it) => {
             if (it.id !== id) return it;
             return updated ? updated : { ...it, status: newStatus };
           });
+          saveArchive(state.items);
 
           renderDashboard();
           const stMeta = STATUS_META[newStatus];
@@ -1264,6 +1327,14 @@
         const ok = window.confirm(`"${sender}" tarafından gönderilen geri bildirimi kalıcı olarak silmek istiyor musun?`);
         if (!ok) return;
 
+        if (item._archived) {
+          state.items = state.items.filter((it) => it.id !== item.id);
+          saveArchive(state.items);
+          renderDashboard();
+          showToast("Arşiv kaydı silindi.");
+          return;
+        }
+
         const buttons = cardEl.querySelectorAll("button");
         buttons.forEach((b) => { b.disabled = true; });
 
@@ -1277,13 +1348,14 @@
             showAuthGate("Oturum süresi doldu veya anahtar geçersiz (401). Lütfen tekrar giriş yap.");
             return;
           }
-          if (!res.ok) {
+          if (!res.ok && res.status !== 404) {
             showToast(`Silme işlemi başarısız (${res.status})`, true);
             buttons.forEach((b) => { b.disabled = false; });
             return;
           }
 
           state.items = state.items.filter((it) => it.id !== item.id);
+          saveArchive(state.items);
           renderDashboard();
           showToast("Geri bildirim silindi.");
         } catch (_) {
@@ -1420,6 +1492,14 @@
         langTag.textContent = String(item.lang || "tr").toUpperCase();
         meta.appendChild(langTag);
 
+        if (item._archived) {
+          const archTag = document.createElement("span");
+          archTag.className = "meta-tag";
+          archTag.textContent = "📦 Yerel Arşiv";
+          archTag.title = "Bu kayıt önceki bir oturumdan tarayıcı arşivinde saklanıyor";
+          meta.appendChild(archTag);
+        }
+
         // Message body (strictly textContent to prevent XSS)
         const msgEl = document.createElement("p");
         msgEl.className = "fb-message";
@@ -1553,22 +1633,7 @@
         return `"${str.replace(/"/g, '""')}"`;
       }
 
-      function exportJson() {
-        if (state.items.length === 0) {
-          showToast("İndirilecek geri bildirim yok.", true);
-          return;
-        }
-        const filename = `koala-blof-feedbacks-${getTodayDateSlug()}.json`;
-        const payload = JSON.stringify(state.items, null, 2);
-        triggerDownload(payload, filename, "application/json;charset=utf-8");
-        showToast(`JSON indirildi (${state.items.length} kayıt).`);
-      }
-
-      function exportCsv() {
-        if (state.items.length === 0) {
-          showToast("İndirilecek geri bildirim yok.", true);
-          return;
-        }
+      function buildCsvContent() {
         const headers = ["id", "createdAt", "name", "category", "rating", "status", "mode", "lang", "message"];
         const lines = [headers.join(",")];
         state.items.forEach((item) => {
@@ -1585,10 +1650,90 @@
           ];
           lines.push(row.join(","));
         });
-        const csvContent = "\uFEFF" + lines.join("\r\n");
-        const filename = `koala-blof-feedbacks-${getTodayDateSlug()}.csv`;
-        triggerDownload(csvContent, filename, "text/csv;charset=utf-8");
+        return "\uFEFF" + lines.join("\r\n");
+      }
+
+      function exportJson() {
+        if (state.items.length === 0) {
+          showToast("İndirilecek geri bildirim yok.", true);
+          return;
+        }
+        const clean = state.items.map(({ _archived, ...rest }) => rest);
+        const filename = "koala-blof-feedbacks.json";
+        const payload = JSON.stringify(clean, null, 2);
+        triggerDownload(payload, filename, "application/json;charset=utf-8");
+        showToast(`JSON yedeği indirildi (${clean.length} kayıt).`);
+      }
+
+      async function saveToSingleCsvFile() {
+        if (state.items.length === 0) {
+          showToast("Kaydedilecek geri bildirim yok.", true);
+          return;
+        }
+        const csvContent = buildCsvContent();
+        if (typeof window.showSaveFilePicker === "function") {
+          try {
+            if (!savedFileHandle) {
+              savedFileHandle = await window.showSaveFilePicker({
+                suggestedName: "koala-blof-feedbacks.csv",
+                types: [{
+                  description: "CSV Dosyası (Excel)",
+                  accept: { "text/csv": [".csv"] }
+                }]
+              });
+            }
+            const writable = await savedFileHandle.createWritable();
+            await writable.write(csvContent);
+            await writable.close();
+            btnSaveFile.textContent = `💾 Güncelle (${savedFileHandle.name})`;
+            showToast(`"${savedFileHandle.name}" dosyasına kaydedildi (${state.items.length} kayıt).`);
+            return;
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
+            savedFileHandle = null;
+          }
+        }
+        triggerDownload(csvContent, "koala-blof-feedbacks.csv", "text/csv;charset=utf-8");
         showToast(`CSV indirildi (${state.items.length} kayıt).`);
+      }
+
+      async function handleImportJsonFile(file) {
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          if (!Array.isArray(parsed)) {
+            showToast("Geçersiz JSON yedek dosyası.", true);
+            return;
+          }
+          const byId = new Map(state.items.map((it) => [it.id, it]));
+          let added = 0;
+          parsed.forEach((raw) => {
+            if (raw && raw.id && raw.message && !byId.has(raw.id)) {
+              byId.set(raw.id, {
+                id: String(raw.id),
+                createdAt: raw.createdAt || new Date().toISOString(),
+                name: raw.name || "Anonim",
+                category: raw.category || "general",
+                rating: typeof raw.rating === "number" ? raw.rating : null,
+                message: String(raw.message),
+                lang: raw.lang || "tr",
+                mode: raw.mode || "solo",
+                status: raw.status || "new",
+                _archived: true,
+              });
+              added++;
+            }
+          });
+          state.items = sortItemsNewestFirst(Array.from(byId.values()));
+          saveArchive(state.items);
+          renderDashboard();
+          showToast(added > 0 ? `${added} eski kayıt arşive eklendi.` : "Tüm kayıtlar zaten mevcut.");
+        } catch (_) {
+          showToast("JSON dosyası okunamadı.", true);
+        } finally {
+          importJsonInput.value = "";
+        }
       }
 
       // Event bindings
@@ -1625,8 +1770,14 @@
         }
       });
 
+      btnSaveFile.addEventListener("click", saveToSingleCsvFile);
       btnExportJson.addEventListener("click", exportJson);
-      btnExportCsv.addEventListener("click", exportCsv);
+      btnImportJson.addEventListener("click", () => importJsonInput.click());
+      importJsonInput.addEventListener("change", () => {
+        if (importJsonInput.files && importJsonInput.files[0]) {
+          handleImportJsonFile(importJsonInput.files[0]);
+        }
+      });
 
       btnLogout.addEventListener("click", () => {
         showAuthGate();
