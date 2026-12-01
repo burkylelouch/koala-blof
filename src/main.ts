@@ -10,6 +10,7 @@ import type {
   CardId,
   GameConfig,
   HeroId,
+  PendingReactView,
   RoomStateView,
   SlotView,
   UiMode,
@@ -39,11 +40,12 @@ class KoalaGameApp {
   private lastHandKey = "";
   private prevHandLength = 0;
 
-  private readonly TURN_SECONDS = 25;
+  private readonly TURN_SECONDS = 35;
   private timerInterval: number | null = null;
   private timerTurnKey = "";
-  private timerRemaining = 25;
+  private timerRemaining = 35;
   private timerAutoEndedKey = "";
+  private reactTimerInterval: number | null = null;
   private soloPaused = false;
 
   constructor() {
@@ -102,6 +104,7 @@ class KoalaGameApp {
     this.solo.destroy();
     this.online.disconnect();
     this.uiMode = null;
+    this.reactShownKey = null;
     this.heroPickShownKey = null;
     this.discoverShownKey = null;
     this.illusionBannerKey = "";
@@ -345,6 +348,7 @@ class KoalaGameApp {
   private switchMode(next: "solo" | "online", resetSeries = false) {
     this.mode = next;
     this.uiMode = null;
+    this.reactShownKey = null;
     this.illusionBannerKey = "";
     $("illusion-banner").classList.add("hidden");
     this.closeModal();
@@ -906,11 +910,7 @@ class KoalaGameApp {
         this.setPrompt(t("illusionWaiting"), true);
       } else if (g.pendingReact) {
         this.setPrompt(
-          g.pendingReact.forMe
-            ? t("reactPromptMe")
-            : isEn
-            ? `⏳ ${g.pendingReact.seatName} is thinking about reacting...`
-            : `⏳ ${g.pendingReact.seatName} tepki düşünüyor...`,
+          g.pendingReact.forMe ? t("reactPromptMe") : t("reactWindowWaiting"),
           true
         );
       } else if (g.awaitingDiscard && g.cur === me) {
@@ -1028,39 +1028,15 @@ class KoalaGameApp {
     }
 
     // Pending Reaction Modal
-    if (g.pendingReact && g.pendingReact.forMe) {
-      const key = `${g.turns}_${g.pendingReact.expiresAt}`;
+    if (g.pendingReact && g.pendingReact.forMe && g.pendingReact.targets.length > 0) {
+      const key = g.pendingReact.id;
       if (this.reactShownKey !== key) {
         this.reactShownKey = key;
-        const pr = g.pendingReact;
-        const lethal = pr.victimHp - pr.amt <= 0;
-        this.openModal(
-          "🎩 Tepki: Yerine Çek!",
-          `${pr.victimName}, ${pr.amt} hasar almak üzere (Can: ${pr.victimHp}).` +
-            (lethal ? " ⚠️ Bu hasarla ölüp OYUNU KAZANACAK!" : ""),
-          [
-            {
-              label: "🎩 Yerine Çek Oyna",
-              sub: `Hasarı iptal et; ${pr.victimName} yerine 2 kart çeksin.`,
-              onClick: () => {
-                this.closeModal();
-                void this.sendReact(true);
-              },
-            },
-            {
-              label: "Pas Geç",
-              sub: "Hasar gerçekleşsin.",
-              onClick: () => {
-                this.closeModal();
-                void this.sendReact(false);
-              },
-            },
-          ],
-          []
-        );
+        this.openReactModal(g.pendingReact);
       }
     } else if (this.reactShownKey) {
       this.reactShownKey = null;
+      this.clearReactTimer();
       this.closeModal();
     }
 
@@ -1337,12 +1313,12 @@ class KoalaGameApp {
     }
   }
 
-  private async sendReact(use: boolean) {
+  private async sendReact(hitIndices: number[]) {
     try {
       if (this.mode === "solo") {
-        this.solo.submitReact(use);
+        this.solo.submitReact(hitIndices);
       } else {
-        await this.online.submitReact(use);
+        await this.online.submitReact(hitIndices);
       }
     } catch (e: any) {
       alert(e.message || "Tepki gönderilemedi.");
@@ -1704,12 +1680,178 @@ class KoalaGameApp {
     $("prompt-banner").className = "prompt-banner" + (hi ? " highlight" : "");
   }
 
+  private clearReactTimer() {
+    if (this.reactTimerInterval !== null) {
+      window.clearInterval(this.reactTimerInterval);
+      this.reactTimerInterval = null;
+    }
+  }
+
+  private startReactCountdown(expiresAt: number) {
+    this.clearReactTimer();
+    const update = () => {
+      const rem = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+      const el = document.getElementById("react-countdown");
+      if (el) {
+        el.textContent = `⏱ ${rem}s`;
+        el.classList.toggle("urgent", rem <= 2);
+      }
+      if (rem <= 0) {
+        this.clearReactTimer();
+      }
+    };
+    update();
+    this.reactTimerInterval = window.setInterval(update, 150);
+  }
+
+  private openReactModal(pr: PendingReactView) {
+    this.clearReactTimer();
+    const isEn = getLang() === "en";
+    const initSec = Math.max(0, Math.ceil((pr.expiresAt - Date.now()) / 1000));
+    const titleEl = $("modal-title");
+    const bodyEl = $("modal-body");
+    const og = $("modal-options");
+    const ag = $("modal-actions");
+    og.innerHTML = "";
+    ag.innerHTML = "";
+
+    const renderHeader = (titleText: string) => {
+      titleEl.innerHTML = `<div class="react-header-row"><span>${titleText}</span><span class="react-countdown${
+        initSec <= 2 ? " urgent" : ""
+      }" id="react-countdown">⏱ ${initSec}s</span></div>`;
+    };
+
+    if (!pr.isMulti && pr.targets.length > 0) {
+      const t0 = pr.targets[0];
+      const lethal = t0.victimHp - t0.amt <= 0;
+      renderHeader(t("reactModalTitle"));
+      bodyEl.textContent = isEn
+        ? `${t0.victimName} is about to take ${t0.amt} damage (HP: ${t0.victimHp}).` +
+          (lethal ? ` ${t("reactLethalTag")} This hit will drop them to 0 HP and WIN!` : "")
+        : `${t0.victimName}, ${t0.amt} hasar almak üzere (Can: ${t0.victimHp}).` +
+          (lethal ? ` ${t("reactLethalTag")} Bu hasarla ölüp OYUNU KAZANACAK!` : "");
+
+      const playBtn = document.createElement("button");
+      playBtn.type = "button";
+      playBtn.className = "opt-btn";
+      const playLabel = document.createElement("span");
+      playLabel.textContent = t("reactPlaySingleBtn");
+      const playSub = document.createElement("small");
+      playSub.textContent = isEn
+        ? `Cancel the damage; ${t0.victimName} draws 2 cards instead.`
+        : `Hasarı iptal et; ${t0.victimName} yerine 2 kart çeksin.`;
+      playBtn.append(playLabel, playSub);
+      playBtn.onclick = () => {
+        this.closeModal();
+        void this.sendReact([t0.hitIdx]);
+      };
+      og.appendChild(playBtn);
+
+      const passBtn = document.createElement("button");
+      passBtn.type = "button";
+      passBtn.className = "opt-btn";
+      const passLabel = document.createElement("span");
+      passLabel.textContent = t("passOpt");
+      const passSub = document.createElement("small");
+      passSub.textContent = t("passSub");
+      passBtn.append(passLabel, passSub);
+      passBtn.onclick = () => {
+        this.closeModal();
+        void this.sendReact([]);
+      };
+      og.appendChild(passBtn);
+    } else if (pr.isMulti) {
+      renderHeader(t("reactMultiTitle"));
+      bodyEl.textContent = t("reactMultiSub").replace("{max}", String(pr.maxPicks));
+
+      const selected = new Set<number>();
+      const list = document.createElement("div");
+      list.className = "react-target-list";
+      const rowEntries: { hitIdx: number; el: HTMLButtonElement; checkEl: HTMLElement }[] = [];
+
+      const passBtn = document.createElement("button");
+      passBtn.type = "button";
+      passBtn.className = "btn-soft";
+      passBtn.textContent = t("reactProtectNoneBtn");
+      passBtn.onclick = () => {
+        this.closeModal();
+        void this.sendReact([]);
+      };
+
+      const confirmBtn = document.createElement("button");
+      confirmBtn.type = "button";
+      confirmBtn.className = "btn-primary";
+      confirmBtn.disabled = true;
+      confirmBtn.onclick = () => {
+        if (selected.size === 0) return;
+        this.closeModal();
+        void this.sendReact([...selected]);
+      };
+
+      const syncChecklist = () => {
+        const atCap = selected.size >= pr.maxPicks && pr.maxPicks > 1;
+        for (const r of rowEntries) {
+          const isSel = selected.has(r.hitIdx);
+          r.el.classList.toggle("selected", isSel);
+          r.el.classList.toggle("at-cap", !isSel && atCap);
+          r.el.setAttribute("aria-pressed", String(isSel));
+          r.checkEl.textContent = isSel ? "☑" : "☐";
+        }
+        confirmBtn.disabled = selected.size === 0;
+        confirmBtn.textContent = `${t("reactConfirmBtn")} (${selected.size}/${pr.maxPicks})`;
+      };
+
+      for (const target of pr.targets) {
+        const lethal = target.victimHp - target.amt <= 0;
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "react-target-item";
+        row.setAttribute("aria-pressed", "false");
+        row.innerHTML = `
+          <span class="react-target-left">
+            <span class="react-check">☐</span>
+            <span class="react-target-name"></span>
+            <span class="react-target-hp">❤️ ${target.victimHp}</span>
+          </span>
+          <span class="react-target-pills">
+            <span class="react-dmg-pill">-${target.amt} 💥</span>
+            ${lethal ? `<span class="react-lethal-pill">${t("reactLethalTag")}</span>` : ""}
+          </span>
+        `;
+        (row.querySelector(".react-target-name") as HTMLElement).textContent = target.victimName;
+        const checkEl = row.querySelector(".react-check") as HTMLElement;
+        row.onclick = () => {
+          if (selected.has(target.hitIdx)) {
+            selected.delete(target.hitIdx);
+          } else if (selected.size < pr.maxPicks) {
+            selected.add(target.hitIdx);
+          } else if (pr.maxPicks === 1) {
+            selected.clear();
+            selected.add(target.hitIdx);
+          }
+          syncChecklist();
+        };
+        list.appendChild(row);
+        rowEntries.push({ hitIdx: target.hitIdx, el: row, checkEl });
+      }
+
+      og.appendChild(list);
+      ag.appendChild(passBtn);
+      ag.appendChild(confirmBtn);
+      syncChecklist();
+    }
+
+    $("modal-backdrop").classList.add("open");
+    this.startReactCountdown(pr.expiresAt);
+  }
+
   private openModal(
     title: string,
     body: string,
     options: { label: string; sub?: string; onClick: () => void }[],
     actions: { label: string; cls?: string; onClick: () => void }[]
   ) {
+    this.clearReactTimer();
     $("modal-title").textContent = title;
     $("modal-body").textContent = body;
     const og = $("modal-options");
@@ -1736,6 +1878,7 @@ class KoalaGameApp {
   }
 
   private closeModal() {
+    this.clearReactTimer();
     $("modal-backdrop").classList.remove("open");
   }
 

@@ -65,6 +65,7 @@ export class OnlineClient {
           myHeroChoices: (raw.game.myHeroChoices ?? []) as HeroId[],
           pendingDiscover: raw.game.pendingDiscover ?? null,
           pendingIllusion: raw.game.pendingIllusion ?? null,
+          pendingReact: raw.game.pendingReact ?? null,
           seats: (raw.game.seats || []).map((s: any) => ({
             ...s,
             slot: s.slot
@@ -322,9 +323,9 @@ export class OnlineClient {
     if (res?.state) this.handleIncoming(res.state);
   }
 
-  async submitReact(use: boolean) {
+  async submitReact(hitIndices: number[]) {
     if (!this.session) return;
-    const res = await this.api("/api/react", { ...this.session, use });
+    const res = await this.api("/api/react", { ...this.session, targets: hitIndices });
     if (res?.state) this.handleIncoming(res.state);
   }
 

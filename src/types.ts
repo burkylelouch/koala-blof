@@ -120,14 +120,20 @@ export interface MemberView {
   wins: number;
 }
 
-export interface PendingReactView {
-  seat: number;
-  seatName: string;
+export interface PendingReactTarget {
+  hitIdx: number;
   victim: number;
   victimName: string;
   victimHp: number;
   amt: number;
+}
+
+export interface PendingReactView {
+  id: string;
+  isMulti: boolean;
   forMe: boolean;
+  maxPicks: number;
+  targets: PendingReactTarget[];
   expiresAt: number;
 }
 

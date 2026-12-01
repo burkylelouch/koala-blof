@@ -71,7 +71,8 @@ const ILLUSION_POOL = ["saatli_bomba", "paratoner", "vadeli_cekim", "kalkan_duva
 const BOT_NAMES = ["Bambu (Bot)", "Okaliptüs (Bot)", "Pofuduk (Bot)", "Miskin (Bot)", "Uykucu (Bot)"];
 const DISCARD_ORDER = ["sahte","bak","ac","hirsiz","kaydir","kaotik_donusum","sifa","sustur","kart_cek","vadeli_cekim","tuzak","kalkan_duvari","kefil","paratoner","fedai","toplu_hasar","hasar","cifte_hasar","takas","kopyala","yok_et","yerine_cek","saatli_bomba"];
 const HAND_LIMIT = 5;
-const REACT_TIMEOUT_MS = 15000;
+const REACT_TIMEOUT_MS = 5000;
+const REACT_MIN_DELAY_MS = 1200;
 
 const rooms = new Map();
 
@@ -139,7 +140,8 @@ class Room {
     this.clients = new Map(); // token -> Set<res>
     this.chat = [];
     this.G = null;
-    this.pendingReact = null; // { seat, victim, amt, expiresAt, resolve, timer }
+    this.reactSeq = 0;
+    this.pendingReact = null;
     this.botTimer = null;
 
     const host = this.addMember(hostName, false);
@@ -184,6 +186,49 @@ class Room {
 
   getHandLimit(seat) {
     return this.G && this.G.heroId[seat] === "istifci" ? 6 : HAND_LIMIT;
+  }
+
+  clearPendingReact() {
+    if (this.pendingReact) {
+      const pr = this.pendingReact;
+      this.pendingReact = null;
+      if (!pr.resolved) {
+        pr.resolved = true;
+        if (pr.timeoutTimer) { clearTimeout(pr.timeoutTimer); pr.timeoutTimer = null; }
+        if (pr.minDelayTimer) { clearTimeout(pr.minDelayTimer); pr.minDelayTimer = null; }
+        pr.resolve(new Map());
+      }
+    }
+  }
+
+  destroy() {
+    clearTimeout(this.botTimer);
+    this.botTimer = null;
+    this.G = null;
+    this.clearPendingReact();
+  }
+
+  serializePendingReact(viewerSeat) {
+    const pr = this.pendingReact;
+    if (!pr) return null;
+    if (viewerSeat >= 0 && pr.eligibleSeats.has(viewerSeat) && !pr.responses.has(viewerSeat)) {
+      return {
+        id: pr.id,
+        isMulti: pr.isMulti,
+        forMe: true,
+        maxPicks: pr.maxPicksBySeat.get(viewerSeat) || 0,
+        targets: pr.targets.map(t => ({ ...t })),
+        expiresAt: pr.expiresAt,
+      };
+    }
+    return {
+      id: pr.id,
+      isMulti: pr.isMulti,
+      forMe: false,
+      maxPicks: 0,
+      targets: [],
+      expiresAt: pr.expiresAt,
+    };
   }
 
   serializeFor(member) {
@@ -237,16 +282,7 @@ class Room {
             options: G.pendingIllusion.seat === mySeat ? [...G.pendingIllusion.options] : [],
           }
         : null,
-      pendingReact: this.pendingReact ? {
-        seat: this.pendingReact.seat,
-        seatName: G.seats[this.pendingReact.seat].name,
-        victim: this.pendingReact.victim,
-        victimName: G.seats[this.pendingReact.victim].name,
-        victimHp: G.hp[this.pendingReact.victim],
-        amt: this.pendingReact.amt,
-        forMe: this.pendingReact.seat === mySeat,
-        expiresAt: this.pendingReact.expiresAt,
-      } : null,
+      pendingReact: this.serializePendingReact(mySeat),
       seats: G.seats.map((s, i) => {
         const c = G.slot[i];
         let slotView = null;
@@ -305,10 +341,8 @@ class Room {
       throw new Error("Oyunu başlatmak için 3–6 oyuncu (veya bot) gerekir.");
     }
     clearTimeout(this.botTimer);
-    if (this.pendingReact) {
-      clearTimeout(this.pendingReact.timer);
-      this.pendingReact = null;
-    }
+    this.botTimer = null;
+    this.clearPendingReact();
 
     if (this.matchRound >= this.cfg.totalRounds || this.matchRound === 0) {
       this.matchRound = 1;
@@ -647,6 +681,7 @@ class Room {
         const bdmg = sc.strong ? this.cfg.maxHp : 3;
         this.addLog(`💣 ${G.seats[me].name} önündeki Saatli Bomba patladı! (${bdmg} hasar)`, "hit");
         await this.applyHit(me, bdmg, null, false, "bomba", sc.strong);
+        if (!this.G || this.G !== G) return;
         this.cleanupSlots();
       }
     }
@@ -677,136 +712,269 @@ class Room {
     }
   }
 
-  askHumanReact(seat, victim, amt) {
+  openReactionWindow(G, pendingHits, isMulti) {
+    const targets = pendingHits.map(h => ({
+      hitIdx: h.hitIdx,
+      victim: h.victim,
+      victimName: G.seats[h.victim].name,
+      victimHp: G.hp[h.victim],
+      amt: h.amt,
+    }));
+
+    const eligibleSeats = new Set();
+    const maxPicksBySeat = new Map();
+    for (let s = 0; s < G.n; s++) {
+      if (G.seats[s].isBot) continue;
+      const count = G.hand[s].filter(c => c === "yerine_cek").length;
+      if (count > 0) {
+        eligibleSeats.add(s);
+        maxPicksBySeat.set(s, Math.min(count, pendingHits.length));
+      }
+    }
+
+    const id = `react_${Date.now()}_${++this.reactSeq}`;
+    const hasEligibleHuman = eligibleSeats.size > 0;
+    const durationMs = hasEligibleHuman
+      ? REACT_TIMEOUT_MS
+      : (REACT_MIN_DELAY_MS + Math.floor(Math.random() * 500));
+
     return new Promise(resolve => {
-      const expiresAt = Date.now() + REACT_TIMEOUT_MS;
-      const timer = setTimeout(() => {
-        if (this.pendingReact && this.pendingReact.seat === seat) {
+      const startedAt = Date.now();
+      const expiresAt = startedAt + durationMs;
+      const pr = {
+        id,
+        isMulti,
+        targets,
+        eligibleSeats,
+        maxPicksBySeat,
+        responses: new Map(),
+        startedAt,
+        expiresAt,
+        minDelayMs: REACT_MIN_DELAY_MS,
+        timeoutTimer: null,
+        minDelayTimer: null,
+        resolved: false,
+        finish: null,
+        resolve,
+      };
+      pr.finish = () => {
+        if (pr.resolved) return;
+        pr.resolved = true;
+        if (pr.timeoutTimer) { clearTimeout(pr.timeoutTimer); pr.timeoutTimer = null; }
+        if (pr.minDelayTimer) { clearTimeout(pr.minDelayTimer); pr.minDelayTimer = null; }
+        if (this.pendingReact === pr) {
           this.pendingReact = null;
-          this.broadcast();
-          resolve(false);
         }
-      }, REACT_TIMEOUT_MS);
-      this.pendingReact = { seat, victim, amt, expiresAt, resolve, timer };
+        resolve(pr.responses);
+      };
+      pr.timeoutTimer = setTimeout(() => pr.finish(), durationMs);
+      this.pendingReact = pr;
       this.broadcast();
     });
   }
 
-  submitReact(member, use) {
+  submitReact(member, rawTargets) {
     if (!this.pendingReact || !this.G) throw new Error("Bekleyen tepki yok.");
-    const seat = this.G.seats.findIndex(s => s.id === member.id);
-    if (seat !== this.pendingReact.seat) throw new Error("Bu tepki sana ait değil.");
     const pr = this.pendingReact;
-    clearTimeout(pr.timer);
-    this.pendingReact = null;
+    const seat = this.G.seats.findIndex(s => s.id === member.id);
+    if (seat < 0 || !pr.eligibleSeats.has(seat)) throw new Error("Bu tepki sana ait değil.");
+    if (pr.responses.has(seat)) throw new Error("Tepkini zaten gönderdin.");
+    this.touch();
+
+    const maxPicks = pr.maxPicksBySeat.get(seat) || 0;
+    const maxHitIdx = pr.targets.length - 1;
+    const sanitized = [];
+    const seen = new Set();
+    if (Array.isArray(rawTargets)) {
+      for (const raw of rawTargets) {
+        const idx = Number(raw);
+        if (!Number.isInteger(idx) || idx < 0 || idx > maxHitIdx) continue;
+        if (seen.has(idx)) continue;
+        seen.add(idx);
+        sanitized.push(idx);
+        if (sanitized.length >= maxPicks) break;
+      }
+    }
+
+    pr.responses.set(seat, sanitized);
     this.broadcast();
-    pr.resolve(!!use);
-  }
 
-  async applyHit(v, amt, att, single, cause, nocap = false) {
-    const G = this.G;
-    const n = G.n;
-    if (single) {
-      for (let off = 0; off < n; off++) {
-        const p = (G.cur + off) % n;
-        const c = G.slot[p];
-        if (c && c.id === "paratoner" && isActive(c, this.cfg)) {
-          c.spent = true; c.visible = true;
-          if (c.strong) amt += 1;
-          this.addLog(`⚡ ${G.seats[p].name} Paratoner ile hasarı üzerine çekti!`, "hit");
-          v = p; cause = "paratoner";
-          break;
-        }
-      }
-      const tc = G.slot[v];
-      if (tc && tc.id === "tuzak" && isActive(tc, this.cfg) && att !== null && att !== v) {
-        tc.spent = true; tc.visible = true;
-        if (tc.strong) G.hp[v] = Math.min(this.cfg.maxHp, G.hp[v] + 1);
-        this.addLog(`🪤 ${G.seats[v].name} Tuzağı hasarı ${G.seats[att].name} üzerine geri yansıttı!`, "hit");
-        v = att; cause = "tuzak";
-      }
-    }
-
-    const kc = G.slot[v];
-    if (kc && kc.id === "kalkan_duvari" && isActive(kc, this.cfg) && kc.charges > 0) {
-      kc.charges -= 1; kc.visible = true;
-      if (kc.charges === 0) kc.spent = true;
-      this.addLog(`🛡️ ${G.seats[v].name} Kalkan Duvarı hasarı engelledi!`, "hit");
-      return;
-    }
-
-    if (G.heroBarrier[v]) {
-      G.heroBarrier[v] = null;
-      this.addLog(`🛡️ Koruyucu'nun gizli kalkanı ${G.seats[v].name} oyuncusuna gelen hasarı engelledi!`, "hit");
-      return;
-    }
-
-    for (let off = 1; off < n; off++) {
-      const k = (v + off) % n;
-      const c = G.slot[k];
-      if (c && c.id === "kefil" && isActive(c, this.cfg) && c.target === v) {
-        c.spent = true; c.visible = true;
-        if (c.strong) amt += 1;
-        this.addLog(`📜 ${G.seats[k].name} Kefil olarak ${G.seats[v].name} yerine hasarı üstlendi!`, "hit");
-        v = k; cause = "kefil";
+    let allResponded = true;
+    for (const s of pr.eligibleSeats) {
+      if (!pr.responses.has(s)) {
+        allResponded = false;
         break;
       }
     }
+    if (allResponded) {
+      if (pr.timeoutTimer) { clearTimeout(pr.timeoutTimer); pr.timeoutTimer = null; }
+      const elapsed = Date.now() - pr.startedAt;
+      const remainingMin = pr.minDelayMs - elapsed;
+      if (remainingMin <= 0) {
+        pr.finish();
+      } else if (!pr.minDelayTimer) {
+        pr.minDelayTimer = setTimeout(() => pr.finish(), remainingMin);
+      }
+    }
+  }
 
-    if (this.cfg.cap > 0 && !nocap) amt = Math.min(amt, this.cfg.cap);
+  async resolveHitsBatch(rawHits, isMulti) {
+    const G = this.G;
+    if (!G || G.winner !== null) return;
+    const n = G.n;
 
-    if (G.hp[v] - amt <= 0) {
+    // Stage A — Pre-Reaction Resolution
+    const pendingHits = [];
+    for (const raw of rawHits) {
+      let v = raw.v;
+      let amt = raw.amt;
+      let cause = raw.cause;
+      const { att, single, nocap = false } = raw;
+
+      if (single) {
+        for (let off = 0; off < n; off++) {
+          const p = (G.cur + off) % n;
+          const c = G.slot[p];
+          if (c && c.id === "paratoner" && isActive(c, this.cfg)) {
+            c.spent = true; c.visible = true;
+            if (c.strong) amt += 1;
+            this.addLog(`⚡ ${G.seats[p].name} Paratoner ile hasarı üzerine çekti!`, "hit");
+            v = p; cause = "paratoner";
+            break;
+          }
+        }
+        const tc = G.slot[v];
+        if (tc && tc.id === "tuzak" && isActive(tc, this.cfg) && att !== null && att !== v) {
+          tc.spent = true; tc.visible = true;
+          if (tc.strong) G.hp[v] = Math.min(this.cfg.maxHp, G.hp[v] + 1);
+          this.addLog(`🪤 ${G.seats[v].name} Tuzağı hasarı ${G.seats[att].name} üzerine geri yansıttı!`, "hit");
+          v = att; cause = "tuzak";
+        }
+      }
+
+      const kc = G.slot[v];
+      if (kc && kc.id === "kalkan_duvari" && isActive(kc, this.cfg) && kc.charges > 0) {
+        kc.charges -= 1; kc.visible = true;
+        if (kc.charges === 0) kc.spent = true;
+        this.addLog(`🛡️ ${G.seats[v].name} Kalkan Duvarı hasarı engelledi!`, "hit");
+        continue;
+      }
+
+      if (G.heroBarrier[v]) {
+        G.heroBarrier[v] = null;
+        this.addLog(`🛡️ Koruyucu'nun gizli kalkanı ${G.seats[v].name} oyuncusuna gelen hasarı engelledi!`, "hit");
+        continue;
+      }
+
       for (let off = 1; off < n; off++) {
-        const f = (v + off) % n;
-        const c = G.slot[f];
-        if (c && c.id === "fedai" && isActive(c, this.cfg) && c.target === v) {
-          c.visible = true; c.spent = true;
-          if (c.strong) amt = G.hp[f];
-          this.addLog(`🕶️ ${G.seats[f].name} Fedai olarak ${G.seats[v].name} yerine atladı!`, "hit");
-          v = f; cause = "fedai";
+        const k = (v + off) % n;
+        const c = G.slot[k];
+        if (c && c.id === "kefil" && isActive(c, this.cfg) && c.target === v) {
+          c.spent = true; c.visible = true;
+          if (c.strong) amt += 1;
+          this.addLog(`📜 ${G.seats[k].name} Kefil olarak ${G.seats[v].name} yerine hasarı üstlendi!`, "hit");
+          v = k; cause = "kefil";
           break;
         }
       }
+
+      if (this.cfg.cap > 0 && !nocap) amt = Math.min(amt, this.cfg.cap);
+
+      if (G.hp[v] - amt <= 0) {
+        for (let off = 1; off < n; off++) {
+          const f = (v + off) % n;
+          const c = G.slot[f];
+          if (c && c.id === "fedai" && isActive(c, this.cfg) && c.target === v) {
+            c.visible = true; c.spent = true;
+            if (c.strong) amt = G.hp[f];
+            this.addLog(`🕶️ ${G.seats[f].name} Fedai olarak ${G.seats[v].name} yerine atladı!`, "hit");
+            v = f; cause = "fedai";
+            break;
+          }
+        }
+      }
+
+      pendingHits.push({
+        hitIdx: pendingHits.length,
+        victim: v,
+        amt,
+        cause,
+      });
     }
 
-    // Tepki: Yerine Çek
+    if (pendingHits.length === 0) return;
+
+    // Stage B — Simultaneous Anonymous Reaction Window + Anti-Leak Suspense Delay
+    const responses = await this.openReactionWindow(G, pendingHits, isMulti);
+    if (!this.G || this.G !== G || G.winner !== null) return;
+
+    const cancelledHitIndices = new Set();
     for (let off = 0; off < n; off++) {
       const h = (G.cur + off) % n;
-      if (!G.hand[h].includes("yerine_cek")) continue;
       if (!G.seats[h].isBot) {
-        const useIt = await this.askHumanReact(h, v, amt);
-        if (!this.G || this.G !== G) return;
-        if (useIt) {
-          G.hand[h].splice(G.hand[h].indexOf("yerine_cek"), 1);
-          G.discard.push("yerine_cek");
-          this.addLog(`🎩 ${G.seats[h].name} Yerine Çek oynadı! ${G.seats[v].name} hasar yerine 2 kart çekti.`, "hit");
-          this.drawCards(v, 2);
-          return;
+        const rawChosen = responses.get(h);
+        if (!rawChosen || rawChosen.length === 0) continue;
+        const maxPicks = G.hand[h].filter(c => c === "yerine_cek").length;
+        const seen = new Set();
+        const chosen = [];
+        for (const rawIdx of rawChosen) {
+          const idx = Number(rawIdx);
+          if (!Number.isInteger(idx) || idx < 0 || idx >= pendingHits.length) continue;
+          if (seen.has(idx)) continue;
+          seen.add(idx);
+          chosen.push(idx);
+          if (chosen.length >= maxPicks) break;
         }
-      } else if (h !== v) {
-        const isLethal = G.hp[v] - amt <= 0;
-        const shouldReact = this.cfg.botDifficulty === "easy"
-          ? (isLethal ? Math.random() < 0.45 : Math.random() < 0.2)
-          : isLethal;
-        if (shouldReact) {
-          G.hand[h].splice(G.hand[h].indexOf("yerine_cek"), 1);
+        for (const hitIdx of chosen) {
+          if (cancelledHitIndices.has(hitIdx)) continue;
+          const cardPos = G.hand[h].indexOf("yerine_cek");
+          if (cardPos === -1) break;
+          const hit = pendingHits[hitIdx];
+          G.hand[h].splice(cardPos, 1);
           G.discard.push("yerine_cek");
-          this.addLog(
-            isLethal
-              ? `🎩 ${G.seats[h].name} Yerine Çek ile ${G.seats[v].name}'nin kazanmasını engelledi!`
-              : `🎩 ${G.seats[h].name} Yerine Çek oynadı! ${G.seats[v].name} hasar yerine 2 kart çekti.`,
-            "hit"
-          );
-          this.drawCards(v, 2);
-          return;
+          cancelledHitIndices.add(hitIdx);
+          this.addLog(`🎩 ${G.seats[h].name} Yerine Çek oynadı! ${G.seats[hit.victim].name} hasar yerine 2 kart çekti.`, "hit");
+          this.drawCards(hit.victim, 2);
+        }
+      } else {
+        if (!G.hand[h].includes("yerine_cek")) continue;
+        for (const hit of pendingHits) {
+          if (cancelledHitIndices.has(hit.hitIdx)) continue;
+          const cardPos = G.hand[h].indexOf("yerine_cek");
+          if (cardPos === -1) break;
+          if (h === hit.victim) continue;
+          const isLethal = G.hp[hit.victim] - hit.amt <= 0;
+          const shouldReact = this.cfg.botDifficulty === "easy"
+            ? (isLethal ? Math.random() < 0.45 : Math.random() < 0.2)
+            : isLethal;
+          if (shouldReact) {
+            G.hand[h].splice(cardPos, 1);
+            G.discard.push("yerine_cek");
+            cancelledHitIndices.add(hit.hitIdx);
+            this.addLog(
+              isLethal
+                ? `🎩 ${G.seats[h].name} Yerine Çek ile ${G.seats[hit.victim].name}'nin kazanmasını engelledi!`
+                : `🎩 ${G.seats[h].name} Yerine Çek oynadı! ${G.seats[hit.victim].name} hasar yerine 2 kart çekti.`,
+              "hit"
+            );
+            this.drawCards(hit.victim, 2);
+          }
         }
       }
     }
 
-    const before = G.hp[v];
-    G.hp[v] -= amt;
-    G.lastCause[v] = cause;
-    this.addLog(`💥 ${G.seats[v].name} ${amt} hasar aldı (${before} → ${Math.max(0, G.hp[v])} can).`, "hit");
+    // Stage C — Apply Remaining Damage
+    for (const hit of pendingHits) {
+      if (cancelledHitIndices.has(hit.hitIdx)) continue;
+      const before = G.hp[hit.victim];
+      G.hp[hit.victim] -= hit.amt;
+      G.lastCause[hit.victim] = hit.cause;
+      this.addLog(`💥 ${G.seats[hit.victim].name} ${hit.amt} hasar aldı (${before} → ${Math.max(0, G.hp[hit.victim])} can).`, "hit");
+    }
+  }
+
+  async applyHit(v, amt, att, single, cause, nocap = false) {
+    await this.resolveHitsBatch([{ v, amt, att, single, cause, nocap }], false);
   }
 
   validateActionArg(me, effCid, arg) {
@@ -911,15 +1079,26 @@ class Room {
     if (effectiveCid === "hasar") {
       this.addLog(`⚔️ ${G.seats[me].name} → ${G.seats[arg].name} (Hasar: 2)`);
       await this.applyHit(arg, 2, me, true, "hasar");
+      if (!this.G || this.G !== G) return;
     } else if (effectiveCid === "cifte_hasar") {
       this.addLog(`⚔️ ${G.seats[me].name} → ${G.seats[arg].name} (Çifte Hasar: 3)`);
       await this.applyHit(arg, 3, me, true, "cifte_hasar");
+      if (!this.G || this.G !== G) return;
     } else if (effectiveCid === "toplu_hasar") {
       this.addLog(`🌩️ ${G.seats[me].name} Toplu Hasar (${this.cfg.dmgToplu}) oynadı!`);
+      const rawHits = [];
       for (let off = 0; off < G.n; off++) {
-        await this.applyHit((me + off) % G.n, this.cfg.dmgToplu, me, false, "toplu_hasar");
-        if (!this.G || this.G !== G) return;
+        rawHits.push({
+          v: (me + off) % G.n,
+          amt: this.cfg.dmgToplu,
+          att: me,
+          single: false,
+          cause: "toplu_hasar",
+          nocap: false,
+        });
       }
+      await this.resolveHitsBatch(rawHits, true);
+      if (!this.G || this.G !== G) return;
     } else if (effectiveCid === "sifa") {
       const before = G.hp[arg];
       G.hp[arg] = Math.min(this.cfg.maxHp, G.hp[arg] + 1);
@@ -1435,7 +1614,10 @@ function serveStatic(req, res, urlPath) {
 setInterval(() => {
   const cutoff = Date.now() - 6 * 3600 * 1000;
   for (const [code, r] of rooms.entries()) {
-    if (r.lastActivity < cutoff) rooms.delete(code);
+    if (r.lastActivity < cutoff) {
+      r.destroy();
+      rooms.delete(code);
+    }
   }
 }, 600000);
 
@@ -1610,7 +1792,8 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (url.pathname === "/api/react") {
-        room.submitReact(member, !!body.use);
+        const targets = Array.isArray(body.targets) ? body.targets : (body.use ? [0] : []);
+        room.submitReact(member, targets);
         return sendJson(res, 200, { ok: true, state: room.serializeFor(member) });
       }
 

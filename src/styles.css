@@ -1747,6 +1747,155 @@ button:disabled {
   color: var(--muted);
   font-size: 0.78rem;
 }
+
+/* === REACTION COUNTDOWN & MULTI-TARGET CHECKLIST === */
+.react-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.react-countdown {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--warm);
+  color: var(--warm-ink);
+  border: 2px solid #1b201d;
+  box-shadow: 0 2px 0 rgba(27, 32, 29, 0.24);
+  font-family: "Lilita One", "Rubik", sans-serif;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.react-countdown.urgent {
+  background: #ff5547;
+  color: #fffdf7;
+  border-color: #7d1412;
+  box-shadow: 0 2px 0 #7d1412, 0 0 14px rgba(255, 85, 71, 0.55);
+  animation: reactUrgentPulse 0.65s ease-in-out infinite;
+}
+@keyframes reactUrgentPulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+.react-target-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 270px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.react-target-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 2px solid var(--border-strong);
+  color: var(--ink);
+  text-align: left;
+  box-shadow: 0 3px 0 rgba(27, 32, 29, 0.12);
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease,
+    box-shadow 0.14s ease, opacity 0.14s ease;
+}
+.react-target-item:hover:not(:disabled) {
+  border-color: #9b72f2;
+  background: var(--surface-solid);
+}
+.react-target-item.selected {
+  background: rgba(189, 164, 245, 0.22);
+  border-color: #7c52e0;
+  box-shadow: 0 0 0 3px rgba(155, 114, 242, 0.28), 0 3px 0 rgba(67, 40, 130, 0.25);
+}
+[data-theme="dark"] .react-target-item.selected {
+  background: rgba(179, 140, 247, 0.24);
+  border-color: #b38cf7;
+}
+.react-target-item.at-cap {
+  opacity: 0.58;
+}
+.react-target-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.react-check {
+  font-size: 1.15rem;
+  line-height: 1;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.react-target-item.selected .react-check {
+  color: #6b41d4;
+}
+[data-theme="dark"] .react-target-item.selected .react-check {
+  color: #cdb6ff;
+}
+.react-target-name {
+  font-weight: 800;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.react-target-hp {
+  flex-shrink: 0;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--ink-soft);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+}
+.react-target-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.react-dmg-pill {
+  font-size: 0.74rem;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ffe0db;
+  color: #8c1f16;
+  border: 1.5px solid #e67c70;
+}
+[data-theme="dark"] .react-dmg-pill {
+  background: rgba(255, 123, 107, 0.22);
+  color: #ffb3aa;
+  border-color: #ff7b6b;
+}
+.react-lethal-pill {
+  font-size: 0.7rem;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e53935;
+  color: #fffdf7;
+  border: 1.5px solid #7d1412;
+  letter-spacing: 0.02em;
+}
 .info-card-layout {
   display: flex;
   gap: 14px;
