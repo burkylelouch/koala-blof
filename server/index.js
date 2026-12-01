@@ -1662,10 +1662,10 @@ function isValidAdminKey(req, url) {
 }
 
 // === HTTP HELPERS ===
-function readJson(req) {
+function readJson(req, maxBytes = 32768) {
   return new Promise((resolve, reject) => {
     let body = "";
-    req.on("data", chunk => { body += chunk; if (body.length > 32768) reject(new Error("Payload too large")); });
+    req.on("data", chunk => { body += chunk; if (body.length > maxBytes) reject(new Error("Payload too large")); });
     req.on("end", () => {
       try { resolve(body ? JSON.parse(body) : {}); } catch (e) { reject(new Error("Geçersiz JSON")); }
     });
@@ -1752,6 +1752,45 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, item });
     } catch (e) {
       return sendJson(res, 400, { error: e.message || "Hata oluştu." });
+    }
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/feedback/import") {
+    if (!isValidAdminKey(req, url)) return sendJson(res, 401, { error: "Geçersiz yönetici anahtarı." });
+    try {
+      const body = await readJson(req, 512 * 1024);
+      const rawList = Array.isArray(body) ? body : (Array.isArray(body.items) ? body.items : null);
+      if (!rawList) return sendJson(res, 400, { error: "Geçerli bir JSON yorum listesi bekleniyor." });
+      const byId = new Map(feedbackStore.map(f => [f.id, f]));
+      let added = 0;
+      for (const raw of rawList) {
+        if (!raw || typeof raw !== "object") continue;
+        const msg = typeof raw.message === "string" ? raw.message.trim() : "";
+        if (msg.length < 1 || msg.length > 1000) continue;
+        const id = (typeof raw.id === "string" && raw.id.trim())
+          ? raw.id.trim().slice(0, 64)
+          : ("fb_" + Date.now().toString(36) + "_" + crypto.randomBytes(3).toString("hex"));
+        if (byId.has(id)) continue;
+        const cat = FEEDBACK_CATEGORIES.has(raw.category) ? raw.category : "general";
+        const st = FEEDBACK_STATUSES.has(raw.status) ? raw.status : "new";
+        const ratingNum = Number(raw.rating);
+        const rating = (Number.isInteger(ratingNum) && ratingNum >= 1 && ratingNum <= 5) ? ratingNum : null;
+        const name = (typeof raw.name === "string" ? raw.name.trim().slice(0, 30) : "") || "Anonim";
+        const lang = raw.lang === "en" ? "en" : "tr";
+        const mode = raw.mode === "online" ? "online" : "solo";
+        const createdAt = (typeof raw.createdAt === "string" && !Number.isNaN(Date.parse(raw.createdAt)))
+          ? raw.createdAt
+          : new Date().toISOString();
+        byId.set(id, { id, createdAt, name, category: cat, rating, message: msg, lang, mode, status: st });
+        added += 1;
+      }
+      feedbackStore = Array.from(byId.values())
+        .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0))
+        .slice(0, FEEDBACK_MAX_ITEMS);
+      saveFeedbacks(feedbackStore);
+      return sendJson(res, 200, { ok: true, added, total: feedbackStore.length, items: feedbackStore });
+    } catch (e) {
+      return sendJson(res, 400, { error: e.message || "JSON yüklenemedi." });
     }
   }
 

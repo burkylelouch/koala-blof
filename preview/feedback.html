@@ -931,9 +931,9 @@
         </div>
         <div class="toolbar-actions">
           <button type="button" id="btn-refresh" class="pill-btn">🔄 Yenile</button>
-          <button type="button" id="btn-save-file" class="pill-btn primary">💾 Tek Dosyaya Kaydet (CSV)</button>
-          <button type="button" id="btn-export-json" class="pill-btn">⬇️ JSON Yedek</button>
-          <button type="button" id="btn-import-json" class="pill-btn">📂 Yedek Yükle</button>
+          <button type="button" id="btn-export-csv" class="pill-btn">📊 CSV İndir</button>
+          <button type="button" id="btn-export-json" class="pill-btn">⬇️ JSON İndir</button>
+          <button type="button" id="btn-import-json" class="pill-btn primary">📤 JSON Yükle</button>
           <input type="file" id="import-json-input" accept=".json,application/json" class="hidden" />
           <button type="button" id="btn-logout" class="pill-btn danger">🔒 Çıkış</button>
         </div>
@@ -941,7 +941,7 @@
 
       <div class="backup-notice" role="note">
         <span class="backup-notice-ico" aria-hidden="true">💾</span>
-        <span>Gelen tüm geri bildirimler bu tarayıcıda <strong>otomatik arşivlenir</strong> (Render yeniden başlasa bile kaybolmaz). <strong>Tek Dosyaya Kaydet (CSV)</strong> ile bilgisayarında tek bir <code>koala-blof-feedbacks.csv</code> dosyası seçip her seferinde aynı dosyanın üzerine güncelleyebilirsin.</span>
+        <span>Geri bildirimleri <strong>CSV İndir</strong> (Excel için) ve <strong>JSON İndir</strong> (tam yedek için) ile ayrı ayrı indirebilirsin. Render yeniden başladıktan sonra eski yorumları sunucuya geri eklemek için <strong>JSON Yükle</strong> butonunu kullan.</span>
       </div>
 
       <!-- KPI CARDS -->
@@ -1056,13 +1056,11 @@
       const dashboard = document.getElementById("dashboard");
       const lastSyncText = document.getElementById("last-sync-text");
       const btnRefresh = document.getElementById("btn-refresh");
-      const btnSaveFile = document.getElementById("btn-save-file");
+      const btnExportCsv = document.getElementById("btn-export-csv");
       const btnExportJson = document.getElementById("btn-export-json");
       const btnImportJson = document.getElementById("btn-import-json");
       const importJsonInput = document.getElementById("import-json-input");
       const btnLogout = document.getElementById("btn-logout");
-
-      let savedFileHandle = null;
 
       const kpiTotal = document.getElementById("kpi-total");
       const kpiTotalSub = document.getElementById("kpi-total-sub");
@@ -1665,73 +1663,64 @@
         showToast(`JSON yedeği indirildi (${clean.length} kayıt).`);
       }
 
-      async function saveToSingleCsvFile() {
+      function exportCsv() {
         if (state.items.length === 0) {
-          showToast("Kaydedilecek geri bildirim yok.", true);
+          showToast("İndirilecek geri bildirim yok.", true);
           return;
         }
         const csvContent = buildCsvContent();
-        if (typeof window.showSaveFilePicker === "function") {
-          try {
-            if (!savedFileHandle) {
-              savedFileHandle = await window.showSaveFilePicker({
-                suggestedName: "koala-blof-feedbacks.csv",
-                types: [{
-                  description: "CSV Dosyası (Excel)",
-                  accept: { "text/csv": [".csv"] }
-                }]
-              });
-            }
-            const writable = await savedFileHandle.createWritable();
-            await writable.write(csvContent);
-            await writable.close();
-            btnSaveFile.textContent = `💾 Güncelle (${savedFileHandle.name})`;
-            showToast(`"${savedFileHandle.name}" dosyasına kaydedildi (${state.items.length} kayıt).`);
-            return;
-          } catch (err) {
-            if (err && err.name === "AbortError") return;
-            savedFileHandle = null;
-          }
-        }
         triggerDownload(csvContent, "koala-blof-feedbacks.csv", "text/csv;charset=utf-8");
         showToast(`CSV indirildi (${state.items.length} kayıt).`);
       }
 
       async function handleImportJsonFile(file) {
         if (!file) return;
+        btnImportJson.disabled = true;
+        btnImportJson.textContent = "⏳ Yükleniyor...";
         try {
           const text = await file.text();
           const parsed = JSON.parse(text);
-          if (!Array.isArray(parsed)) {
-            showToast("Geçersiz JSON yedek dosyası.", true);
+          const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.items) ? parsed.items : null);
+          if (!list) {
+            showToast("Geçersiz JSON dosyası (yorum listesi bulunamadı).", true);
             return;
           }
-          const byId = new Map(state.items.map((it) => [it.id, it]));
-          let added = 0;
-          parsed.forEach((raw) => {
-            if (raw && raw.id && raw.message && !byId.has(raw.id)) {
-              byId.set(raw.id, {
-                id: String(raw.id),
-                createdAt: raw.createdAt || new Date().toISOString(),
-                name: raw.name || "Anonim",
-                category: raw.category || "general",
-                rating: typeof raw.rating === "number" ? raw.rating : null,
-                message: String(raw.message),
-                lang: raw.lang || "tr",
-                mode: raw.mode || "solo",
-                status: raw.status || "new",
-                _archived: true,
-              });
-              added++;
-            }
+
+          const res = await fetch("/api/feedback/import", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-admin-key": state.adminKey
+            },
+            body: JSON.stringify({ items: list })
           });
-          state.items = sortItemsNewestFirst(Array.from(byId.values()));
-          saveArchive(state.items);
+
+          if (res.status === 401) {
+            showAuthGate("Oturum süresi doldu veya anahtar geçersiz (401). Lütfen tekrar giriş yap.");
+            return;
+          }
+          if (!res.ok) {
+            let errMsg = `Yükleme başarısız (${res.status})`;
+            try {
+              const errBody = await res.json();
+              if (errBody && errBody.error) errMsg = errBody.error;
+            } catch (_) { /* ignore */ }
+            showToast(errMsg, true);
+            return;
+          }
+
+          const data = await res.json();
+          const serverItems = Array.isArray(data && data.items) ? data.items : [];
+          state.items = mergeWithArchive(serverItems);
+          state.lastSync = new Date();
           renderDashboard();
-          showToast(added > 0 ? `${added} eski kayıt arşive eklendi.` : "Tüm kayıtlar zaten mevcut.");
+          const added = typeof data.added === "number" ? data.added : 0;
+          showToast(added > 0 ? `✅ ${added} yorum sunucuya yüklendi!` : "Tüm yorumlar zaten sunucuda mevcut.");
         } catch (_) {
-          showToast("JSON dosyası okunamadı.", true);
+          showToast("JSON dosyası okunamadı veya yüklenemedi.", true);
         } finally {
+          btnImportJson.disabled = false;
+          btnImportJson.textContent = "📤 JSON Yükle";
           importJsonInput.value = "";
         }
       }
@@ -1770,7 +1759,7 @@
         }
       });
 
-      btnSaveFile.addEventListener("click", saveToSingleCsvFile);
+      btnExportCsv.addEventListener("click", exportCsv);
       btnExportJson.addEventListener("click", exportJson);
       btnImportJson.addEventListener("click", () => importJsonInput.click());
       importJsonInput.addEventListener("change", () => {
