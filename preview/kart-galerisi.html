@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tatlı Koala Kart Oyunu — Kart Tasarım Galerisi</title>
+  <title>🐨 Koala Blöf — Kurallar & Kartlar</title>
   <script>
     (() => {
       const t = localStorage.getItem("koala-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
@@ -29,6 +29,18 @@
       --btn-border: #3c342e;
       --shadow: 0 10px 24px rgba(60, 52, 46, 0.08);
       --shadow-hover: 0 16px 32px rgba(60, 52, 46, 0.13);
+      --tab-wrap-bg: rgba(255, 253, 249, 0.9);
+      --tab-border: rgba(60, 52, 46, 0.16);
+      --tab-active-bg: #2f7d60;
+      --tab-active-ink: #fffdf9;
+      --rule-border: rgba(60, 52, 46, 0.12);
+      --tag-bg: rgba(47, 125, 96, 0.12);
+      --tag-ink: #1e5b44;
+      --banner-grad-1: #fff3ea;
+      --banner-grad-2: #fffaf0;
+      --chain-line: rgba(60, 52, 46, 0.16);
+      --warn-bg: rgba(255, 107, 91, 0.11);
+      --warn-border: rgba(255, 107, 91, 0.35);
     }
     [data-theme="dark"] {
       --bg-top: #18231e;
@@ -48,6 +60,18 @@
       --btn-border: #43594d;
       --shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
       --shadow-hover: 0 16px 34px rgba(0, 0, 0, 0.56);
+      --tab-wrap-bg: #1b2521;
+      --tab-border: rgba(255, 255, 255, 0.12);
+      --tab-active-bg: #4fd1a5;
+      --tab-active-ink: #10201a;
+      --rule-border: rgba(255, 255, 255, 0.1);
+      --tag-bg: rgba(90, 224, 168, 0.15);
+      --tag-ink: #83f0c2;
+      --banner-grad-1: #241f1e;
+      --banner-grad-2: #1d2622;
+      --chain-line: rgba(255, 255, 255, 0.16);
+      --warn-bg: rgba(255, 107, 91, 0.14);
+      --warn-border: rgba(255, 107, 91, 0.4);
     }
     * { box-sizing: border-box; }
     body {
@@ -61,7 +85,7 @@
     }
     header {
       max-width: 1180px;
-      margin: 0 auto 28px;
+      margin: 0 auto 22px;
       text-align: center;
       position: relative;
     }
@@ -94,6 +118,344 @@
       transition: transform 0.1s ease;
     }
     .theme-btn:hover { transform: translateY(-1px); }
+
+    /* Top Page Tabs */
+    .page-tabs {
+      max-width: 420px;
+      margin: 0 auto 30px;
+      padding: 6px;
+      border-radius: 999px;
+      background: var(--tab-wrap-bg);
+      border: 2.5px solid var(--tab-border);
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .page-tab-btn {
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 800;
+      padding: 11px 18px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease, box-shadow 0.18s ease;
+    }
+    .page-tab-btn:hover:not(.active) {
+      color: var(--ink);
+      background: var(--effect-bg);
+    }
+    .page-tab-btn.active {
+      background: var(--tab-active-bg);
+      color: var(--tab-active-ink);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+    }
+    .tab-panel {
+      animation: panelFade 0.22s ease;
+    }
+    .tab-panel.hidden {
+      display: none;
+    }
+    @keyframes panelFade {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Rules Section Layout */
+    .rules-container {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+    .rules-block-title {
+      margin: 30px 0 16px;
+      font-size: 1.32rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      letter-spacing: -0.01em;
+    }
+    .rules-block-title:first-child {
+      margin-top: 4px;
+    }
+    .rule-card {
+      background: var(--cream);
+      border-radius: 20px;
+      padding: 20px 22px;
+      border: 2px solid var(--rule-border);
+      border-top: 5px solid var(--accent, #4fd1a5);
+      box-shadow: var(--shadow);
+      line-height: 1.55;
+      color: var(--ink-soft);
+    }
+    .rule-card h3 {
+      margin: 0 0 10px;
+      font-size: 1.08rem;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .rule-card p {
+      margin: 0 0 10px;
+    }
+    .rule-card p:last-child {
+      margin-bottom: 0;
+    }
+    .goal-banner {
+      background: linear-gradient(135deg, var(--banner-grad-1), var(--banner-grad-2));
+      border: 3px solid #ff6b5b;
+      border-radius: 22px;
+      padding: 22px 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: flex-start;
+      gap: 18px;
+    }
+    .goal-icon {
+      width: 58px;
+      height: 58px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #ff7b6b, #ff5545);
+      color: #fff;
+      font-size: 1.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 6px 14px rgba(255, 85, 69, 0.28);
+    }
+    .goal-banner h3 {
+      margin: 0 0 6px;
+      font-size: 1.22rem;
+      color: var(--ink);
+    }
+    .goal-banner p {
+      margin: 0;
+      font-size: 0.98rem;
+      line-height: 1.58;
+      color: var(--ink-soft);
+    }
+    .rules-overview-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    .rules-sub-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .rules-mini-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    .step-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .step-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      background: var(--effect-bg);
+      padding: 10px 13px;
+      border-radius: 13px;
+      font-size: 0.93rem;
+    }
+    .step-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--accent, #4fd1a5);
+      color: #1c2420;
+      font-weight: 900;
+      font-size: 0.82rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .mode-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .mode-box {
+      background: var(--effect-bg);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 0.91rem;
+      border: 1.5px solid var(--rule-border);
+    }
+    .mode-box strong {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--ink);
+      font-size: 0.96rem;
+    }
+    .card-tag {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 7px;
+      background: var(--tag-bg);
+      color: var(--tag-ink);
+      font-weight: 800;
+      font-size: 0.88em;
+      white-space: nowrap;
+    }
+
+    /* Priority Chain */
+    .priority-card {
+      margin-bottom: 20px;
+    }
+    .priority-chain {
+      list-style: none;
+      margin: 14px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .priority-item {
+      display: flex;
+      align-items: stretch;
+      gap: 14px;
+      position: relative;
+    }
+    .priority-rail {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex-shrink: 0;
+      width: 34px;
+    }
+    .priority-num {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--step-color, #56b4e9);
+      color: #1c211e;
+      font-weight: 900;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.14);
+      z-index: 1;
+      flex-shrink: 0;
+    }
+    .priority-connector {
+      width: 3px;
+      flex: 1;
+      min-height: 14px;
+      background: var(--chain-line);
+      margin: 3px 0;
+      border-radius: 99px;
+    }
+    .priority-item:last-child .priority-connector {
+      display: none;
+    }
+    .priority-content {
+      flex: 1;
+      background: var(--effect-bg);
+      border: 1.5px solid var(--rule-border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      font-size: 0.93rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .priority-item:last-child .priority-content {
+      margin-bottom: 0;
+    }
+    .priority-name {
+      font-weight: 800;
+      color: var(--ink);
+      font-size: 0.96rem;
+    }
+    .priority-item.highlight-final .priority-content {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+
+    /* FAQ Grid */
+    .faq-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+    .faq-card.span-2 {
+      grid-column: span 2;
+    }
+    .faq-list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.93rem;
+    }
+    .faq-list li {
+      padding-left: 2px;
+    }
+    .rules-cta-bar {
+      margin-top: 28px;
+      text-align: center;
+    }
+    .rules-cta-btn {
+      font-family: inherit;
+      font-size: 0.98rem;
+      font-weight: 800;
+      padding: 12px 24px;
+      border-radius: 999px;
+      border: 2.5px solid var(--btn-border);
+      background: var(--tab-active-bg);
+      color: var(--tab-active-ink);
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .rules-cta-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-hover);
+    }
+
+    @media (max-width: 820px) {
+      .rules-overview-grid,
+      .rules-mini-grid,
+      .faq-grid,
+      .mode-split {
+        grid-template-columns: 1fr;
+      }
+      .faq-card.span-2 {
+        grid-column: span 1;
+      }
+      .goal-banner {
+        flex-direction: column;
+        gap: 12px;
+      }
+    }
+
+    /* Existing Card & Hero Gallery Styles */
     .section-title {
       max-width: 1180px;
       margin: 36px auto 16px;
@@ -101,6 +463,9 @@
       display: flex;
       align-items: center;
       gap: 10px;
+    }
+    #tab-cards .section-title:first-child {
+      margin-top: 8px;
     }
     .grid {
       max-width: 1180px;
@@ -281,24 +646,235 @@
 </head>
 <body>
   <header>
-    <h1>🐨 Koala Blöf Kart Oyunu — Kart & Kahraman Galerisi</h1>
-    <p>Exploding Kittens 2 tarzı çizgi film konsepti • 5 Kahraman + 69 Kartlık Deste (23 Benzersiz Kart) • <a href="/" class="header-link">🎮 3D Oyunu Oyna →</a></p>
+    <h1>🐨 Koala Blöf — Kurallar</h1>
+    <p>3–6 Kişilik Ters Kural Masa Oyunu • 5 Kahraman + 69 Kartlık Deste (23 Benzersiz Kart) • <a href="/" class="header-link">🎮 3D Oyunu Oyna →</a></p>
     <button type="button" id="btn-theme" class="theme-btn" title="Tema değiştir">🌙 Koyu Mod</button>
   </header>
 
-  <h2 class="section-title">🦸 Kahramanlar (5 Benzersiz Koala)</h2>
-  <div class="hero-grid" id="hero-grid"></div>
+  <nav class="page-tabs" role="tablist" aria-label="Sayfa Bölümleri">
+    <button type="button" id="btn-tab-rules" class="page-tab-btn active" role="tab" aria-selected="true" aria-controls="tab-rules" data-tab="rules">
+      📖 Kurallar
+    </button>
+    <button type="button" id="btn-tab-cards" class="page-tab-btn" role="tab" aria-selected="false" aria-controls="tab-cards" data-tab="cards">
+      🃏 Kartlar
+    </button>
+  </nav>
 
-  <h2 class="section-title">⚔️ Hamle Kartları (15 Benzersiz Kart • 45 Adet)</h2>
-  <div class="grid" id="action-grid"></div>
+  <!-- SECTION 1: KURALLAR -->
+  <section id="tab-rules" class="tab-panel" role="tabpanel" aria-labelledby="btn-tab-rules">
+    <div class="rules-container">
+      <h2 class="rules-block-title">🎯 Oyunun Genel Amacı &amp; Temel Oynanış</h2>
 
-  <h2 class="section-title">🛡️ Durum Kartları (8 Benzersiz Kart • 24 Adet)</h2>
-  <div class="grid" id="status-grid"></div>
+      <div class="goal-banner">
+        <div class="goal-icon">💀</div>
+        <div>
+          <h3>Amaç (Ters Kural!)</h3>
+          <p>
+            Herkes <strong>4 can</strong> ve <strong>4 kartla</strong> başlar.
+            <strong>0 cana ilk düşen oyuncu eli kazanır!</strong>
+            Rakiplerin ölmesini engelle, kendine ölümcül tuzaklar ve bombalar kur, blöfle masayı karıştır.
+          </p>
+        </div>
+      </div>
+
+      <div class="rules-overview-grid">
+        <article class="rule-card" style="--accent: #4fd1a5;">
+          <h3>🔄 Tur Akışı (Saat Yönünde)</h3>
+          <ol class="step-list">
+            <li>
+              <span class="step-num">1</span>
+              <span>Tur başı aktif durum kartları kontrol edilir (<span class="card-tag">Saatli Bomba</span> sayacı / <span class="card-tag">Vadeli Çekim</span>).</span>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <span>Desteden <strong>1 kart</strong> çekersin.</span>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <span>Turunda en fazla <strong>1 Durum Kartı</strong> (veya kendi slotunu kaldırma) + <strong>1 Hamle Kartı</strong> + varsa <strong>Kahraman Yeteneği</strong> oynayabilirsin (35 sn tur süresi).</span>
+            </li>
+            <li>
+              <span class="step-num">4</span>
+              <span>Tur sonunda elinde en fazla <strong>5 kart</strong> kalabilir (<span class="card-tag">İstifçi</span> için 6); fazlalıkları çöpe atarsın.</span>
+            </li>
+          </ol>
+        </article>
+
+        <div class="rules-sub-stack">
+          <article class="rule-card" style="--accent: #56b4e9;">
+            <h3>🃏 Açık vs. Gizli Durum Kartı</h3>
+            <div class="mode-split">
+              <div class="mode-box">
+                <strong>☀️ Açık</strong>
+                Herkes görür, <strong>güçlendirilmiş</strong> etkisi çalışır.
+              </div>
+              <div class="mode-box">
+                <strong>🌑 Gizli</strong>
+                Kimse göremez, blöf yaparsın ama <strong>zayıf</strong> etkisi çalışır.
+              </div>
+            </div>
+          </article>
+
+          <div class="rules-mini-grid">
+            <article class="rule-card" style="--accent: #ff6b5b;">
+              <h3>♻️ Deste Biterse</h3>
+              <p>Çöp yığını yeniden karıştırılır ve <strong>masadaki herkes 1 hasar alır!</strong></p>
+            </article>
+            <article class="rule-card" style="--accent: #ffd15c;">
+              <h3>🦸 Kahramanlar</h3>
+              <p>El başında her oyuncuya 2 rastgele kahramandan 1'ini seçme hakkı verilir (isteğe bağlı açılıp kapatılabilir).</p>
+            </article>
+          </div>
+        </div>
+      </div>
+
+      <h2 class="rules-block-title">❓ Sık Karıştırılan Durumlar</h2>
+
+      <article class="rule-card priority-card" style="--accent: #a87ffb;">
+        <h3>⚡ 1. Kartların Hasar Öncelik Sırası (Tam Zincir)</h3>
+        <p>Bir hasar olayı gerçekleştiğinde efektler masada tam olarak aşağıdaki sırayla çözülür:</p>
+        <ol class="priority-chain">
+          <li class="priority-item" style="--step-color: #ffd15c;">
+            <div class="priority-rail"><span class="priority-num">1</span><span class="priority-connector"></span></div>
+            <div class="priority-content">
+              <span class="priority-name">Paratoner</span>
+              <span>— Yalnızca tekil hasarı üzerine çeker; açıksa <strong>+1 hasar</strong>.</span>
+            </div>
+          </li>
+          <li class="priority-item" style="--step-color: #ff9f43;">
+            <div class="priority-rail"><span class="priority-num">2</span><span class="priority-connector"></span></div>
+            <div class="priority-content">
+              <span class="priority-name">Tuzak</span>
+              <span>— Yalnızca tekil hasarı saldıran kişiye geri yansıtır; açıksa sahibine <strong>+1 can</strong>.</span>
+            </div>
+          </li>
+          <li class="priority-item" style="--step-color: #56b4e9;">
+            <div class="priority-rail"><span class="priority-num">3</span><span class="priority-connector"></span></div>
+            <div class="priority-content">
+              <span class="priority-name">Kalkan Duvarı</span>
+              <span>— Hasarı tamamen engeller; açık <strong>2 yük</strong>, gizli <strong>1 yük</strong>.</span>
+            </div>
+          </li>
+          <li class="priority-item" style="--step-color: #74c0fc;">
+            <div class="priority-rail"><span class="priority-num">4</span><span class="priority-connector"></span></div>
+            <div class="priority-content">
+              <span class="priority-name">Koruyucu'nun Gizli Kalkanı</span>
+              <span>— Slot işgal etmeden gelen ilk hasarı tamamen engeller.</span>
+            </div>
+          </li>
+          <li class="priority-item" style="--step-color: #b38cf7;">
+            <div class="priority-rail"><span class="priority-num">5</span><span class="priority-connector"></span></div>
+            <div class="priority-content">
+              <span class="priority-name">Kefil</span>
+              <span>— Seçili hedefin hasarını üstlenir; açıksa <strong>+1 hasar</strong>.</span>
+            </div>
+          </li>
+          <li class="priority-item" style="--step-color: #ffa94d;">
+            <div class="priority-rail"><span class="priority-num">6</span><span class="priority-connector"></span></div>
+            <div class="priority-content">
+              <span class="priority-name">Tek Olay Hasar Tavanı</span>
+              <span>— Tek seferde en fazla <strong>3 hasar</strong> yenir — <strong>istisna:</strong> Açık <span class="card-tag">Saatli Bomba</span> ve Açık <span class="card-tag">Fedai</span> tavana takılmaz!</span>
+            </div>
+          </li>
+          <li class="priority-item" style="--step-color: #f783ac;">
+            <div class="priority-rail"><span class="priority-num">7</span><span class="priority-connector"></span></div>
+            <div class="priority-content">
+              <span class="priority-name">Fedai</span>
+              <span>— Hedef bu hasarla ölecekse önüne atlar; açıksa canı kaç olursa olsun <strong>anında ölür ve kazanır!</strong></span>
+            </div>
+          </li>
+          <li class="priority-item" style="--step-color: #4fd1a5;">
+            <div class="priority-rail"><span class="priority-num">8</span><span class="priority-connector"></span></div>
+            <div class="priority-content">
+              <span class="priority-name">Yerine Çek (Tepki)</span>
+              <span>— 5 sn anonim tepki penceresinde oynanabilir; hasarı iptal eder, hedef yerine <strong>2 kart</strong> çeker.</span>
+            </div>
+          </li>
+          <li class="priority-item highlight-final" style="--step-color: #ff6b5b;">
+            <div class="priority-rail"><span class="priority-num">9</span><span class="priority-connector"></span></div>
+            <div class="priority-content">
+              <span class="priority-name">Can Düşüşü</span>
+              <span>— Hiçbiri engellemezse can düşer; <strong>0 cana düşen kazanır!</strong></span>
+            </div>
+          </li>
+        </ol>
+      </article>
+
+      <div class="faq-grid">
+        <article class="rule-card faq-card span-2" style="--accent: #56b4e9;">
+          <h3>🧭 2. Hasar Önce Kime Uygulanır? (Saat Yönü Kuralı)</h3>
+          <ul class="faq-list">
+            <li>
+              <span class="card-tag">Toplu Hasar</span>: Oynayan oyuncudan başlayarak <strong>saat yönünde</strong> (<code>Sırası olan → +1 → +2 ...</code>) uygulanır; <span class="card-tag">Paratoner</span> ve <span class="card-tag">Tuzak</span> toplu hasarda tetiklenmez ama <span class="card-tag">Kalkan Duvarı</span>, <span class="card-tag">Koruyucu</span>, <span class="card-tag">Kefil</span>, <span class="card-tag">Fedai</span> ve <span class="card-tag">Yerine Çek</span> çalışır.
+            </li>
+            <li>
+              Birden fazla <span class="card-tag">Paratoner</span> aktifse: <strong>Tur sırası olan oyuncudan başlayarak saat yönünde ilk aktif Paratoner</strong> hasarı çeker.
+            </li>
+            <li>
+              Birden fazla <span class="card-tag">Kefil</span> veya <span class="card-tag">Fedai</span> aynı hedefi seçmişse: <strong>Hedeften başlayarak saat yönünde ilk aktif kart</strong> tetiklenir.
+            </li>
+            <li>
+              Birden fazla oyuncu aynı anda <span class="card-tag">Yerine Çek</span> oynarsa: <strong>Tur sırası olan oyuncudan başlayarak saat yönünde ilk oyuncunun</strong> kartı harcanır; diğerinin kartı boşa gitmez.
+            </li>
+          </ul>
+        </article>
+
+        <article class="rule-card faq-card" style="--accent: #ff6b5b;">
+          <h3>💀 3. Aynı Anda Birden Fazla Kişi 0 Cana Düşerse Kim Kazanır?</h3>
+          <p>
+            <span class="card-tag">Toplu Hasar</span> veya deste yeniden karıştırma hasarıyla aynı anda 2+ oyuncu 0 cana düşerse, varsayılan kurala göre <strong>tur sırası olan oyuncudan başlayarak saat yönünde ilk gelen oyuncu</strong> ilk ölen sayılır ve eli kazanır! (Kural ayarlarından <code>K1 &gt; K2 &gt; ... &gt; K6</code> koltuk sırasına da değiştirilebilir.)
+          </p>
+        </article>
+
+        <article class="rule-card faq-card" style="--accent: #ffd15c;">
+          <h3>⏱️ 4. Hazırlık Kuralı (Arming — 1 Tur Bekleme)</h3>
+          <p>
+            Masaya yeni konulan durum kartları <strong>konulduğu turun sonunda</strong> silahlanır; yani oynandığı tur içinde hemen tetiklenmez.
+          </p>
+        </article>
+
+        <article class="rule-card faq-card" style="--accent: #4fd1a5;">
+          <h3>🔦 5. Gizli Kart <span class="card-tag">Aç</span> İle Açılırsa Güçlenir mi?</h3>
+          <p>
+            <strong>Hayır!</strong> Gizli oynanmış bir kart sonradan <span class="card-tag">Aç</span> ile açıldığında herkes tarafından görünür ama <strong>zayıf (gizli) etkisinde</strong> kalmaya devam eder. Güçlü etki yalnızca en baştan açık oynanan kartlarda geçerlidir.
+          </p>
+        </article>
+
+        <article class="rule-card faq-card" style="--accent: #a87ffb;">
+          <h3>🤫 6. <span class="card-tag">Sustur</span> ve Kendi Slotunu Kaldırma</h3>
+          <ul class="faq-list">
+            <li>
+              <span class="card-tag">Sustur</span>, seçilen durum kartını susturan oyuncunun bir sonraki turunun başına kadar devre dışı bırakır (bomba sayacı ilerlemez, kalkan/tuzak çalışmaz).
+            </li>
+            <li>
+              Kendi önündeki istenmeyen bir durum kartını, o turdaki <strong>Durum hakkını</strong> kullanarak çöpe atabilirsin.
+            </li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="rules-cta-bar">
+        <button type="button" id="btn-go-cards" class="rules-cta-btn">🃏 Tüm Kartları &amp; Kahramanları İncele →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: KARTLAR -->
+  <section id="tab-cards" class="tab-panel hidden" role="tabpanel" aria-labelledby="btn-tab-cards">
+    <h2 class="section-title">🦸 Kahramanlar (5 Benzersiz Koala)</h2>
+    <div class="hero-grid" id="hero-grid"></div>
+
+    <h2 class="section-title">⚔️ Hamle Kartları (15 Benzersiz Kart • 45 Adet)</h2>
+    <div class="grid" id="action-grid"></div>
+
+    <h2 class="section-title">🛡️ Durum Kartları (8 Benzersiz Kart • 24 Adet)</h2>
+    <div class="grid" id="status-grid"></div>
+  </section>
 
   <script>
     const heroes = [
       { id: "koruyucu", name: "Koruyucu", title: "Kalkan Ustası", kind: "Aktif", limit: "Elde 1", accent: "#56B4E9", icon: "🛡️", desc: "Seçtiğin oyuncunun önüne gelecek ilk hasarı engelleyen gizli bir kalkan bariyeri kurar (durum slotunu işgal etmez)." },
-      { id: "illuzyonist", name: "İllüzyonist", title: "Blöf Sihirbazı", kind: "Aktif", limit: "Elde 2", accent: "#B38CF7", icon: "🎩", desc: "Masadaki boş bir slota durum hakkını harcamadan bedava gizli bir Sahte (blöf) kartı yerleştirir." },
+      { id: "illuzyonist", name: "İllüzyonist", title: "Blöf Sihirbazı", kind: "Aktif", limit: "Elde 2", accent: "#B38CF7", icon: "🎩", desc: "Hedefsiz 6 durum kartından rastgele 2 olasılık görürsün; ikisinden biri gerçek olan gizli kartı durum hakkı harcamadan boş bir slota koyarsın (hangisi gerçek, sen bile bilmezsin!)." },
       { id: "dilekci", name: "Dilekçi", title: "Kader Kaşifi", kind: "Aktif", limit: "Elde 1", accent: "#FFD15C", icon: "✨", desc: "Elinden 1 kartı desteye karıştırır; destenin üstündeki 3 karta bakıp 1'ini seçerek eline alırsın." },
       { id: "istifci", name: "İstifçi", title: "Kart Koleksiyoncusu", kind: "Pasif", limit: "Pasif", accent: "#6DD5B0", icon: "🎒", desc: "El limitin 5 yerine 6 olur. Hiç kart oynamadan pas geçtiğin turların sonunda +1 kart çekersin." },
       { id: "doktor", name: "Doktor", title: "Ters Şifacı", kind: "Aktif", limit: "Elde 1", accent: "#FF7B6B", icon: "🩺", desc: "Kendine +1 Can (Şifa) basma bedeliyle bu tur fazladan 1 Hamle Kartı oynayabilirsin." }
@@ -387,6 +963,50 @@
     const statusGrid = document.getElementById("status-grid");
     cards.forEach(c => (c.group === "action" ? actionGrid : statusGrid).appendChild(renderCard(c)));
 
+    // Tab switching with URL hash support (#kurallar / #kartlar)
+    const tabButtons = document.querySelectorAll(".page-tab-btn");
+    const tabPanels = {
+      rules: document.getElementById("tab-rules"),
+      cards: document.getElementById("tab-cards")
+    };
+
+    function activateTab(tab, updateHash = true) {
+      const target = tab === "cards" ? "cards" : "rules";
+      tabButtons.forEach(btn => {
+        const isActive = btn.dataset.tab === target;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-selected", String(isActive));
+      });
+      tabPanels.rules.classList.toggle("hidden", target !== "rules");
+      tabPanels.cards.classList.toggle("hidden", target !== "cards");
+      if (updateHash) {
+        const hash = target === "cards" ? "#kartlar" : "#kurallar";
+        if (location.hash !== hash) {
+          history.replaceState(null, "", hash);
+        }
+      }
+    }
+
+    function syncTabFromHash() {
+      const h = (location.hash || "").toLowerCase();
+      if (h === "#kartlar" || h === "#cards") {
+        activateTab("cards", false);
+      } else {
+        activateTab("rules", false);
+      }
+    }
+
+    tabButtons.forEach(btn => {
+      btn.addEventListener("click", () => activateTab(btn.dataset.tab, true));
+    });
+    document.getElementById("btn-go-cards").addEventListener("click", () => {
+      activateTab("cards", true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    window.addEventListener("hashchange", syncTabFromHash);
+    syncTabFromHash();
+
+    // Theme toggle
     const btnTheme = document.getElementById("btn-theme");
     function syncThemeBtn() {
       const isDark = document.documentElement.getAttribute("data-theme") === "dark";
