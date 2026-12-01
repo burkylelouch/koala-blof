@@ -128,6 +128,10 @@ class KoalaGameApp {
     document.querySelector(".top-hud")?.classList.remove("hidden");
   }
 
+  private displayName(name: string): string {
+    return getLang() === "en" && name === "Sen" ? t("youWord") : name;
+  }
+
   private handleVisualEvent(ev: VisualEvent) {
     this.scene.triggerEvent(ev);
     if (ev.type === "hit" || ev.type === "heal") {
@@ -144,10 +148,10 @@ class KoalaGameApp {
     } else if (ev.type === "reveal_slot") {
       const proj = this.lastProjections.get(ev.seat);
       if (proj && proj.visible) {
-        const name = ev.cid ? CARD_DEFS[ev.cid].name : "Açıldı!";
+        const name = ev.cid ? getCardText(ev.cid, this.state?.cfg).name : `${t("revealedPop")}!`;
         const pop = document.createElement("div");
         pop.className = "fx-pop reveal";
-        pop.textContent = `Açıldı: ${name}`;
+        pop.textContent = `${t("revealedPop")}: ${name}`;
         pop.style.left = `${proj.slotX}px`;
         pop.style.top = `${proj.slotY - 12}px`;
         $("fx-layer").appendChild(pop);
@@ -158,7 +162,7 @@ class KoalaGameApp {
       if (proj && proj.visible) {
         const pop = document.createElement("div");
         pop.className = "fx-pop destroy";
-        pop.textContent = "Yok Edildi!";
+        pop.textContent = t("destroyedPop");
         pop.style.left = `${proj.slotX}px`;
         pop.style.top = `${proj.slotY - 12}px`;
         $("fx-layer").appendChild(pop);
@@ -245,7 +249,7 @@ class KoalaGameApp {
 
     const targetHtml =
       targetSeat !== null && g.seats[targetSeat]
-        ? `<span class="played-row-target">→ ${g.seats[targetSeat].name}</span>`
+        ? `<span class="played-row-target">→ ${this.displayName(g.seats[targetSeat].name)}</span>`
         : "";
 
     dock.classList.remove("hidden");
@@ -267,7 +271,7 @@ class KoalaGameApp {
       <div class="played-row-info">
         <div class="played-row-top">
           <span class="actor-dot" style="background:${color}"></span>
-          <span>${actor.name} ${verb}</span>
+          <span>${this.displayName(actor.name)} ${verb}</span>
         </div>
         <div class="played-row-card">${cardLabel}${targetHtml}</div>
       </div>
@@ -421,7 +425,7 @@ class KoalaGameApp {
         </div>
         <div class="hero-hover-tags">
           <span class="hero-hover-tag">${ht.limitText}</span>
-          <span class="hero-hover-tag owner">${ownerName} • ${statusText}</span>
+          <span class="hero-hover-tag owner">${this.displayName(ownerName)} • ${statusText}</span>
         </div>
         <div class="hero-hover-desc">${ht.desc}</div>
       </div>
@@ -485,12 +489,12 @@ class KoalaGameApp {
   private render() {
     if (!this.state) return;
     const st = this.state;
-    $("top-badge").textContent = `v0.5 • ${st.cfg.maxHp} Can`;
+    $("top-badge").textContent = `v0.6 • ${st.cfg.maxHp} ${t("hpUnit")}`;
     CARD_DEFS.toplu_hasar.desc = `Oynayan dahil herkes ${st.cfg.dmgToplu} hasar alır.`;
     CARD_DEFS.sifa.desc = `Seçtiğin oyuncuya +1 can verir (en fazla ${st.cfg.maxHp}).`;
 
     if (st.mode === "online" && st.code) {
-      $("room-pill").textContent = `Oda: ${st.code}`;
+      $("room-pill").textContent = `${t("roomPrefix")}: ${st.code}`;
       $("room-pill").classList.remove("hidden");
       $("btn-copy-link").classList.remove("hidden");
     }
@@ -525,10 +529,10 @@ class KoalaGameApp {
         (m) => `
       <div class="member-row">
         <span>${m.isBot ? "🤖" : "🐨"} ${m.name} ${m.id === st.hostId ? "👑" : ""} ${
-          m.id === st.myId ? "(Sen)" : ""
+          m.id === st.myId ? t("youTag") : ""
         }</span>
         <span style="font-size:0.75rem;color:${m.connected ? "#2a8f67" : "#d93848"}">
-          ${m.isBot ? "Bot" : m.connected ? "● Bağlı" : "○ Koptu"}
+          ${m.isBot ? "Bot" : m.connected ? t("connected") : t("disconnected")}
         </span>
       </div>`
       )
@@ -539,8 +543,8 @@ class KoalaGameApp {
     startBtn.disabled = st.members.length < 3;
     startBtn.textContent =
       st.members.length < 3
-        ? `🎮 Oyunu Başlat (En az 3 kişi — şu an ${st.members.length})`
-        : `🎮 Oyunu Başlat (${st.members.length} Kişi)`;
+        ? t("startGameNeedMin").replace("{n}", String(st.members.length))
+        : t("startGameCount").replace("{n}", String(st.members.length));
   }
 
   private renderGame() {
@@ -683,7 +687,7 @@ class KoalaGameApp {
         if (c.known && c.id === "saatli_bomba" && c.counter !== null) extras.push(`⏱️${c.counter}/2`);
         if (c.known && c.id === "vadeli_cekim" && c.counter !== null) extras.push(`⏳${c.counter}/1`);
         if (c.known && c.id === "kalkan_duvari" && c.charges !== null) extras.push(`🛡️${c.charges}`);
-        if (c.known && c.targetName) extras.push(`🎯${c.targetName}`);
+        if (c.known && c.targetName) extras.push(`🎯${this.displayName(c.targetName)}`);
         if (!c.armed && st.cfg.arming) extras.push("⏳");
         if (c.muted) extras.push("🤫");
         if (hasIllusionHints) {
@@ -714,7 +718,7 @@ class KoalaGameApp {
             infoBtn.type = "button";
             infoBtn.className = "slot-chip-info";
             infoBtn.textContent = "i";
-            infoBtn.title = "Kart bilgisi";
+            infoBtn.title = t("cardInfoTitle");
             infoBtn.onclick = (e) => {
               e.stopPropagation();
               this.showCardInfo(c.id!, c);
@@ -738,7 +742,7 @@ class KoalaGameApp {
     playerBar.onclick = mySel ? () => this.onSeatClick(me) : null;
 
     if (myS) {
-      $("my-name").innerHTML = `🐨 ${myS.name} <span class="seat-tag ${me === 0 ? "k1" : ""}">K${
+      $("my-name").innerHTML = `🐨 ${this.displayName(myS.name)} <span class="seat-tag ${me === 0 ? "k1" : ""}">K${
         me + 1
       }</span>`;
       $("my-hearts").innerHTML = `${this.heartsHTML(myS.hp)} <b>${Math.max(0, myS.hp)}/${
@@ -750,8 +754,8 @@ class KoalaGameApp {
       if (myS.hasHiddenBarrier) {
         const bp = document.createElement("span");
         bp.className = "seat-barrier-pill";
-        bp.title = "Koruyucu Gizli Kalkanı aktif";
-        bp.textContent = "🛡️ Gizli Kalkan";
+        bp.title = t("hiddenBarrierTitle");
+        bp.textContent = t("hiddenBarrier");
         slotInline.appendChild(bp);
       }
       if (
@@ -799,7 +803,7 @@ class KoalaGameApp {
         clrBtn.className = "btn-danger";
         clrBtn.style.padding = "4px 10px";
         clrBtn.style.fontSize = "0.74rem";
-        clrBtn.textContent = "🗑️ Slotunu Kaldır";
+        clrBtn.textContent = t("clearSlotBtn");
         clrBtn.onclick = (e) => {
           e.stopPropagation();
           void this.sendPlay("_clear_slot", null);
@@ -883,15 +887,16 @@ class KoalaGameApp {
     const isHost = st.mode === "solo" || st.myId === st.hostId;
     const nextRoundBtn = $("btn-next-round");
     nextRoundBtn.classList.toggle("hidden", !(g.winner !== null && isHost));
-    nextRoundBtn.textContent = g.seriesFinished ? "🏆 Yeni Seri Başlat" : "🔄 Sonraki El";
+    nextRoundBtn.textContent = g.seriesFinished ? t("newSeriesBtn") : t("nextRoundBtn");
 
     // Prompt banner
     const myHandLimit = g.myHandLimit || HAND_LIMIT;
     const isEn = getLang() === "en";
     if (!this.uiMode) {
       if (g.winner !== null) {
+        const wDisp = this.displayName(g.winnerName || "Koala");
         this.setPrompt(
-          isEn ? `🏆 ${g.winnerName} won! (${g.cause})` : `🏆 ${g.winnerName} kazandı! (${g.cause})`,
+          isEn ? `🏆 ${wDisp} won! (${g.cause})` : `🏆 ${wDisp} kazandı! (${g.cause})`,
           true
         );
       } else if (g.heroPickPhase) {
@@ -924,10 +929,11 @@ class KoalaGameApp {
       } else if (g.cur === me) {
         this.setPrompt(t("yourTurnPrompt"));
       } else {
+        const curName = this.displayName(g.seats[g.cur].name);
         this.setPrompt(
           isEn
-            ? `⏳ ${g.seats[g.cur].name}'s turn...`
-            : `⏳ Sıra ${g.seats[g.cur].name} oyuncusunda...`
+            ? `⏳ ${curName}'s turn...`
+            : `⏳ Sıra ${curName} oyuncusunda...`
         );
       }
     }
@@ -938,7 +944,10 @@ class KoalaGameApp {
 
     // Scores, chat, logs
     $("score-grid").innerHTML = st.members
-      .map((m) => `<div class="score-chip"><span>${m.name}</span><span>${m.wins} 🏆</span></div>`)
+      .map(
+        (m) =>
+          `<div class="score-chip"><span>${this.displayName(m.name)}</span><span>${m.wins} 🏆</span></div>`
+      )
       .join("");
     $("chat-list").innerHTML = st.chat
       .map((c) => `<div class="log-item"><b>${c.sender}:</b> ${c.text}</div>`)
@@ -1055,20 +1064,24 @@ class KoalaGameApp {
             const sorted = [...membersSnapshot].sort((a, b) => b.wins - a.wins);
             const topWins = sorted[0]?.wins ?? 0;
             const champs = sorted.filter((m) => m.wins === topWins);
-            const champNames = champs.map((c) => c.name).join(" & ") || wName;
-            const standings = sorted.map((m) => `${m.name}: ${m.wins}🏆`).join(" • ");
-            const body =
-              champs.length > 1
-                ? `${totalRounds} turluk seri bitti! Lobi Şampiyonları (${topWins} galibiyet): ${champNames}. Skor: ${standings}`
-                : `${totalRounds} turluk seri bitti! Lobi Şampiyonu: ${champNames} (${topWins} galibiyet). Skor: ${standings}`;
+            const champNames =
+              champs.map((c) => this.displayName(c.name)).join(" & ") || this.displayName(wName);
+            const standings = sorted
+              .map((m) => `${this.displayName(m.name)}: ${m.wins}🏆`)
+              .join(" • ");
+            const body = (champs.length > 1 ? t("seriesEndBodyTie") : t("seriesEndBodySingle"))
+              .replace("{rounds}", String(totalRounds))
+              .replace("{wins}", String(topWins))
+              .replace("{champs}", champNames)
+              .replace("{standings}", standings);
             this.openModal(
-              "🏆 Seri Bitti! Lobi Şampiyonu",
+              t("seriesEndTitle"),
               body,
               [],
               canStartNext
                 ? [
                     {
-                      label: "🏆 Yeni Seri Başlat",
+                      label: t("newSeriesBtn"),
                       cls: "btn-primary",
                       onClick: () => {
                         this.closeModal();
@@ -1083,21 +1096,30 @@ class KoalaGameApp {
                   ]
                 : [
                     {
-                      label: "Tamam",
+                      label: t("okBtn"),
                       cls: "btn-primary",
                       onClick: () => this.closeModal(),
                     },
                   ]
             );
           } else {
+            const dispWinner = this.displayName(wName);
+            const winTitle =
+              wName === "Sen" ? t("youWonTitle") : t("otherWonTitle").replace("{name}", dispWinner);
+            const winBody =
+              t("roundWonBody")
+                .replace("{round}", String(matchRound))
+                .replace("{total}", String(totalRounds))
+                .replace("{name}", dispWinner)
+                .replace("{cause}", g.cause || "") +
+              (st.cfg.winnerStartsK1 ? t("roundWonNextK1").replace("{name}", dispWinner) : "");
             this.openModal(
-              wName === "Sen" ? "🏆 Tebrikler, Kazandın!" : `🏆 ${wName} Kazandı!`,
-              `(${matchRound}/${totalRounds} Tur) ${wName} 0 cana ilk düşen oyuncu oldu (${g.cause}).` +
-                (st.cfg.winnerStartsK1 ? ` Bir sonraki elde ${wName} ilk başlayan (K1) olacak.` : ""),
+              winTitle,
+              winBody,
               [],
               [
                 {
-                  label: "🔄 Sonraki Eli Başlat",
+                  label: t("startNextRoundBtn"),
                   cls: "btn-primary",
                   onClick: () => {
                     this.closeModal();
@@ -1309,7 +1331,7 @@ class KoalaGameApp {
         await this.online.playCard(cid, arg);
       }
     } catch (e: any) {
-      alert(e.message || "Hamle yapılamadı.");
+      alert(e.message || t("errPlayCard"));
     }
   }
 
@@ -1321,7 +1343,7 @@ class KoalaGameApp {
         await this.online.submitReact(hitIndices);
       }
     } catch (e: any) {
-      alert(e.message || "Tepki gönderilemedi.");
+      alert(e.message || t("errReact"));
     }
   }
 
@@ -1333,7 +1355,7 @@ class KoalaGameApp {
         await this.online.pickHero(heroId);
       }
     } catch (e: any) {
-      alert(e.message || "Kahraman seçilemedi.");
+      alert(e.message || t("errPickHero"));
     }
   }
 
@@ -1345,7 +1367,7 @@ class KoalaGameApp {
         await this.online.useHeroSkill(arg);
       }
     } catch (e: any) {
-      alert(e.message || "Kahraman yeteneği kullanılamadı.");
+      alert(e.message || t("errHeroSkill"));
     }
   }
 
@@ -1357,7 +1379,7 @@ class KoalaGameApp {
         await this.online.resolveDiscover(choiceIdx);
       }
     } catch (e: any) {
-      alert(e.message || "Kart seçilemedi.");
+      alert(e.message || t("errDiscover"));
     }
   }
 
@@ -1369,7 +1391,7 @@ class KoalaGameApp {
         await this.online.resolveIllusion(targetSeat);
       }
     } catch (e: any) {
-      alert(e.message || "İllüzyon yerleştirilemedi.");
+      alert(e.message || t("errIllusion"));
     }
   }
 
@@ -1377,13 +1399,14 @@ class KoalaGameApp {
     const g = this.state?.game;
     const h = HERO_DEFS[heroId];
     if (!g || !h) return;
+    const ht = getHeroText(heroId);
 
     if (h.kind === "passive") {
       this.openModal(
-        `${h.icon} ${h.name} — ${h.title}`,
-        `${h.desc}`,
+        `${h.icon} ${ht.name} — ${ht.title}`,
+        `${ht.desc}`,
         [],
-        [{ label: "Anladım", cls: "btn-primary", onClick: () => this.closeModal() }]
+        [{ label: t("gotItBtn"), cls: "btn-primary", onClick: () => this.closeModal() }]
       );
       return;
     }
@@ -1391,7 +1414,7 @@ class KoalaGameApp {
     if (heroId === "koruyucu") {
       const valid = g.seats.map((s) => s.seat);
       this.uiMode = { type: "hero_target", heroId: "koruyucu", valid };
-      this.setPrompt("🛡️ Gizli Kalkan koyacağın oyuncuyu masadan seç (kendin dahil):", true);
+      this.setPrompt(t("heroGuardianPrompt"), true);
       this.renderGame();
       return;
     }
@@ -1406,7 +1429,7 @@ class KoalaGameApp {
     if (heroId === "dilekci") {
       if (g.myHand.length === 0) return;
       this.uiMode = { type: "hero_dilekci_card" };
-      this.setPrompt("✨ Desteye karıştıracağın 1 kartı elinden seç:", true);
+      this.setPrompt(t("heroWisherPrompt"), true);
       this.renderGame();
       return;
     }
@@ -1498,12 +1521,15 @@ class KoalaGameApp {
     });
 
     const copyOf = cid === "kopyala" ? effectiveCid : undefined;
-    const displayName = copyOf ? `Kopyala (${CARD_DEFS[copyOf].name})` : d.name;
+    const cardName = getCardText(cid, this.state?.cfg).name;
+    const displayName = copyOf
+      ? `${cardName} (${getCardText(copyOf, this.state?.cfg).name})`
+      : cardName;
     this.uiMode = { type: "action_target", cid, valid, picked: [], copyOf };
     this.setPrompt(
       effectiveCid === "takas"
-        ? `${displayName} için masadan 2 oyuncu seç (en az birinde kart olmalı).`
-        : `${displayName} için masadan hedef oyuncuya tıkla:`,
+        ? t("swapTargetPrompt").replace("{card}", displayName)
+        : t("actionTargetPrompt").replace("{card}", displayName),
       true
     );
     this.renderGame();
@@ -1511,27 +1537,25 @@ class KoalaGameApp {
 
   private pickStatusOwner(cid: CardId, strong: boolean) {
     const d = CARD_DEFS[cid];
+    const ct = getCardText(cid, this.state?.cfg);
     const g = this.state!.game!;
     if (d.selfOnly) {
       if (d.needsTarget) {
         const opts = g.seats
           .filter((s) => s.seat !== g.mySeat)
           .map((s) => ({
-            label: `🎯 ${s.name} (Can: ${s.hp}/${this.state!.cfg.maxHp})`,
-            sub:
-              cid === "fedai"
-                ? "Bu oyuncu ölürse onun yerine sen ölürsün."
-                : "Bu oyuncunun alacağı bir sonraki hasarı sen üstlenirsin.",
+            label: `🎯 ${this.displayName(s.name)} (${t("hpUnit")}: ${s.hp}/${this.state!.cfg.maxHp})`,
+            sub: cid === "fedai" ? t("fedaiTargetSub") : t("kefilTargetSub"),
             onClick: () => {
               this.closeModal();
               void this.sendPlay(cid, { owner: g.mySeat, strong, target: s.seat });
             },
           }));
         this.openModal(
-          `🎯 ${d.name} Hedefi Seç`,
-          "Bu durum kartı hangi oyuncuya bağlansın?",
+          `🎯 ${ct.name} — ${t("pickTargetTitle")}`,
+          t("linkStatusDesc"),
           opts,
-          [{ label: "İptal", onClick: () => this.closeModal() }]
+          [{ label: t("cancelBtn"), onClick: () => this.closeModal() }]
         );
       } else {
         void this.sendPlay(cid, { owner: g.mySeat, strong, target: null });
@@ -1541,7 +1565,7 @@ class KoalaGameApp {
 
     const valid = g.seats.filter((s) => s.slot === null).map((s) => s.seat);
     this.uiMode = { type: "status_owner", cid, strong, valid };
-    this.setPrompt(`${d.name} kartını koymak için masadan boş bir koltuğa tıkla:`, true);
+    this.setPrompt(t("statusSlotPrompt").replace("{card}", ct.name), true);
     this.renderGame();
   }
 
@@ -1574,7 +1598,7 @@ class KoalaGameApp {
           const [a, b] = this.uiMode.picked;
           if (!this.state.game.seats[a].slot && !this.state.game.seats[b].slot) {
             this.uiMode.picked = [seatIdx];
-            this.setPrompt("İki boş slot takas edilemez! En az birinde kart olan oyuncu seç.", true);
+            this.setPrompt(t("swapEmptyErr"), true);
             this.renderGame();
             return;
           }
@@ -1583,7 +1607,10 @@ class KoalaGameApp {
           void this.sendPlay(playCid, [a, b]);
         } else {
           this.setPrompt(
-            `Takas: ${this.state.game.seats[seatIdx].name} seçildi, 2. oyuncuyu seç.`,
+            t("swapPickSecond").replace(
+              "{name}",
+              this.displayName(this.state.game.seats[seatIdx].name)
+            ),
             true
           );
           this.renderGame();
@@ -1723,12 +1750,13 @@ class KoalaGameApp {
 
     if (!pr.isMulti && pr.targets.length > 0) {
       const t0 = pr.targets[0];
+      const victimDisp = this.displayName(t0.victimName);
       const lethal = t0.victimHp - t0.amt <= 0;
       renderHeader(t("reactModalTitle"));
       bodyEl.textContent = isEn
-        ? `${t0.victimName} is about to take ${t0.amt} damage (HP: ${t0.victimHp}).` +
+        ? `${victimDisp} is about to take ${t0.amt} damage (HP: ${t0.victimHp}).` +
           (lethal ? ` ${t("reactLethalTag")} This hit will drop them to 0 HP and WIN!` : "")
-        : `${t0.victimName}, ${t0.amt} hasar almak üzere (Can: ${t0.victimHp}).` +
+        : `${victimDisp}, ${t0.amt} hasar almak üzere (Can: ${t0.victimHp}).` +
           (lethal ? ` ${t("reactLethalTag")} Bu hasarla ölüp OYUNU KAZANACAK!` : "");
 
       const playBtn = document.createElement("button");
@@ -1738,8 +1766,8 @@ class KoalaGameApp {
       playLabel.textContent = t("reactPlaySingleBtn");
       const playSub = document.createElement("small");
       playSub.textContent = isEn
-        ? `Cancel the damage; ${t0.victimName} draws 2 cards instead.`
-        : `Hasarı iptal et; ${t0.victimName} yerine 2 kart çeksin.`;
+        ? `Cancel the damage; ${victimDisp} draws 2 cards instead.`
+        : `Hasarı iptal et; ${victimDisp} yerine 2 kart çeksin.`;
       playBtn.append(playLabel, playSub);
       playBtn.onclick = () => {
         this.closeModal();
@@ -1818,7 +1846,9 @@ class KoalaGameApp {
             ${lethal ? `<span class="react-lethal-pill">${t("reactLethalTag")}</span>` : ""}
           </span>
         `;
-        (row.querySelector(".react-target-name") as HTMLElement).textContent = target.victimName;
+        (row.querySelector(".react-target-name") as HTMLElement).textContent = this.displayName(
+          target.victimName
+        );
         const checkEl = row.querySelector(".react-check") as HTMLElement;
         row.onclick = () => {
           if (selected.has(target.hitIdx)) {
@@ -1902,8 +1932,8 @@ class KoalaGameApp {
     const url = `${location.origin}/?room=${this.online.session.code}`;
     navigator.clipboard
       ?.writeText(url)
-      .then(() => alert(`Davet linki kopyalandı!\n${url}`))
-      .catch(() => prompt("Davet linkini kopyala:", url));
+      .then(() => alert(`${t("copyLinkCopied")}\n${url}`))
+      .catch(() => prompt(t("copyLinkPrompt"), url));
   }
 
   private setMenuOpen(open: boolean) {
@@ -1913,7 +1943,7 @@ class KoalaGameApp {
       this.soloPaused = open;
       this.solo.setPaused(open);
       if (open) {
-        this.setPrompt("⏸ Oyun duraklatıldı (Menü açık)", true);
+        this.setPrompt(t("pausedPrompt"), true);
       } else if (this.state?.game) {
         this.renderGame();
       }
@@ -1936,7 +1966,17 @@ class KoalaGameApp {
     // Top HUD & Menu
     const menuTriggerSpans = document.querySelectorAll("#btn-menu-toggle span");
     if (menuTriggerSpans[1]) menuTriggerSpans[1].textContent = t("menu");
+    $("stat-deck").title = t("statDeckTitle");
+    $("stat-discard").title = t("statDiscardTitle");
+    $("stat-round").title = t("statRoundTitle");
+    $("lbl-round-word").textContent = t("roundWord");
+    $("menu-brand-title").textContent = t("brandTitle");
+    $("top-badge").textContent = `v0.6 • ${this.state?.cfg.maxHp ?? this.solo.cfg.maxHp} ${t("hpUnit")}`;
+    $("lbl-game-mode").textContent = t("gameMode");
+    $("lbl-player-count").textContent = t("playerCount");
+    ($("player-count") as HTMLSelectElement).title = t("playerCount");
     $("btn-drawer").textContent = t("logBtn");
+    $("btn-drawer").title = t("drawerTooltip");
     $("btn-mode-solo").textContent = t("soloMode");
     $("btn-mode-online").textContent = t("onlineMode");
     $("btn-home").textContent = t("homeBtn");
@@ -1963,6 +2003,14 @@ class KoalaGameApp {
     if (soloH3) soloH3.textContent = t("homeSoloTitle");
     const soloP = document.querySelector(".mode-card.solo p");
     if (soloP) soloP.textContent = t("homeSoloDesc");
+    $("lbl-home-table").textContent = t("tableLabel");
+    $("lbl-home-rounds").textContent = t("roundsLabel");
+    $("lbl-home-heroes").textContent = t("heroesLabel");
+    $("lbl-home-bot-diff").textContent = t("botDiffLabel");
+    ($("home-player-count") as HTMLSelectElement).title = t("playerCount");
+    ($("home-total-rounds") as HTMLSelectElement).title = t("roundCountLabel");
+    ($("home-heroes") as HTMLSelectElement).title = t("lobbyHeroesLabel");
+    ($("home-bot-difficulty") as HTMLSelectElement).title = t("setBotDiff");
     const multiH3 = document.querySelector(".mode-card.multi h3");
     if (multiH3) multiH3.textContent = t("homeMultiTitle");
     const multiP = document.querySelector(".mode-card.multi p");
@@ -1984,38 +2032,109 @@ class KoalaGameApp {
     if (divider) divider.textContent = t("orJoin");
     ($("inp-code") as HTMLInputElement).placeholder = t("codePlaceholder");
     $("btn-join").textContent = t("joinBtn");
+    $("lbl-room-code").textContent = t("roomCodeLabel");
     $("btn-lobby-copy").textContent = t("copyLinkBtn");
+    $("lbl-lobby-players").textContent = t("playersLabel");
+    $("lbl-lobby-rounds").textContent = t("lobbyRoundsLabel");
+    $("lbl-lobby-heroes").textContent = t("lobbyHeroesLabel");
+    $("lbl-lobby-bot-diff").textContent = t("setBotDiff");
+    ($("lobby-rounds") as HTMLSelectElement).title = t("roundCountLabel");
+    ($("lobby-heroes") as HTMLSelectElement).title = t("lobbyHeroesLabel");
+    ($("lobby-bot-difficulty") as HTMLSelectElement).title = t("setBotDiff");
     $("btn-add-bot").textContent = t("addBotBtn");
     $("btn-rem-bot").textContent = t("remBotBtn");
     $("btn-open-cfg").textContent = t("rulesBtn");
+    $("btn-start").textContent = t("startGameBtn");
     $("wait-host-msg").textContent = t("waitHostMsg");
 
     // Bottom dock & controls
+    if (!this.state?.game) {
+      $("my-name").textContent = `🐨 ${t("youWord")}`;
+      $("prompt-text").textContent = t("preparingTable");
+    }
     $("chip-status").textContent = t("statusLimitChip");
     $("chip-action").textContent = t("actionLimitChip");
+    $("turn-timer").title = t("turnTimerTitle");
+    $("btn-next-round").textContent = this.state?.game?.seriesFinished
+      ? t("newSeriesBtn")
+      : t("nextRoundBtn");
     $("btn-end-turn").textContent = t("endTurnBtn");
     $("btn-cancel").textContent = t("cancelBtn");
 
-    // Drawer & modals
+    // Drawer & emotes
     const drawerTitle = document.querySelector(".drawer-header span");
     if (drawerTitle) drawerTitle.textContent = t("drawerTitle");
+    $("lbl-lobby-score").textContent = t("lobbyScoreTitle");
     $("btn-reset-score").textContent = t("resetBtn");
+    $("lbl-bluff-chat").textContent = t("chatTitle");
+    const emotes: [string, string, string][] = [
+      ["btn-emote-1", t("emote1Label"), t("emote1Text")],
+      ["btn-emote-2", t("emote2Label"), t("emote2Text")],
+      ["btn-emote-3", t("emote3Label"), t("emote3Text")],
+      ["btn-emote-4", t("emote4Label"), t("emote4Text")],
+    ];
+    for (const [id, label, msg] of emotes) {
+      const btn = $(id);
+      if (btn) {
+        btn.textContent = label;
+        btn.setAttribute("data-emote", msg);
+      }
+    }
     ($("inp-chat") as HTMLInputElement).placeholder = t("chatPlaceholder");
     $("btn-send-chat").textContent = t("sendBtn");
+    $("lbl-match-log").textContent = t("matchLogTitle");
     $("btn-info-close").textContent = t("gotItBtn");
-    $("btn-settings-close").textContent = t("closeBtn");
-    $("btn-settings-apply").textContent = t("saveApplyBtn");
 
+    // Hero pick & Discover modals
+    $("hero-pick-pill").textContent = t("heroPickPill");
     const heroPickH2 = document.querySelector("#hero-pick-backdrop h2");
     if (heroPickH2) heroPickH2.textContent = t("heroPickTitle");
     const heroPickP = document.querySelector("#hero-pick-backdrop p");
     if (heroPickP) heroPickP.textContent = t("heroPickSub");
+    $("discover-pill").textContent = t("discoverPill");
     const discH2 = document.querySelector("#discover-backdrop h2");
     if (discH2) discH2.textContent = t("discoverTitle");
     const discP = document.querySelector("#discover-backdrop p");
     if (discP) discP.textContent = t("discoverSub");
 
-    // On/Off select options
+    // Settings / Options modal (headers, all 10 labels & all select options)
+    $("settings-title").textContent = t("settingsTitle");
+    $("settings-note").innerHTML = t("settingsNote");
+    $("lbl-set-total-rounds").textContent = t("setTotalRounds");
+    $("lbl-set-heroes").textContent = t("setHeroes");
+    $("lbl-set-bot-diff").textContent = t("setBotDiff");
+    ($("set-bot-difficulty") as HTMLSelectElement).title = t("setBotDiff");
+    $("lbl-set-hp").textContent = t("setHp");
+    $("lbl-set-cap").textContent = t("setCap");
+    $("lbl-set-toplu").textContent = t("setToplu");
+    $("lbl-set-arming").textContent = t("setArming");
+    $("lbl-set-tiebreak").textContent = t("setTiebreak");
+    $("lbl-set-winner-k1").textContent = t("setWinnerK1");
+    $("lbl-set-self-clear").textContent = t("setSelfClear");
+    $("btn-settings-close").textContent = t("closeBtn");
+    $("btn-settings-apply").textContent = t("saveApplyBtn");
+
+    // Player count select options (Home + Top Menu)
+    for (const selId of ["home-player-count", "player-count"]) {
+      const sel = $(selId) as HTMLSelectElement | null;
+      if (sel) {
+        Array.from(sel.options).forEach((opt) => {
+          opt.textContent = `${opt.value} ${t("personSuffix")}`;
+        });
+      }
+    }
+
+    // Round count select options (Home + Lobby + Settings)
+    for (const selId of ["home-total-rounds", "lobby-rounds", "set-total-rounds"]) {
+      const sel = $(selId) as HTMLSelectElement | null;
+      if (sel) {
+        Array.from(sel.options).forEach((opt) => {
+          opt.textContent = `${opt.value} ${t("roundSuffix")}`;
+        });
+      }
+    }
+
+    // Heroes On/Off select options
     for (const selId of ["home-heroes", "lobby-heroes", "set-heroes"]) {
       const sel = $(selId) as HTMLSelectElement | null;
       if (sel && sel.options.length >= 2) {
@@ -2024,13 +2143,7 @@ class KoalaGameApp {
       }
     }
 
-    // Bot Difficulty labels & select options
-    const homeBotLbl = $("lbl-home-bot-diff");
-    if (homeBotLbl) homeBotLbl.textContent = t("botDiffLabel");
-    const lobbyBotLbl = $("lbl-lobby-bot-diff");
-    if (lobbyBotLbl) lobbyBotLbl.textContent = t("setBotDiff");
-    const setBotLbl = $("lbl-set-bot-diff");
-    if (setBotLbl) setBotLbl.textContent = t("setBotDiff");
+    // Bot Difficulty select options
     for (const selId of ["home-bot-difficulty", "lobby-bot-difficulty", "set-bot-difficulty"]) {
       const sel = $(selId) as HTMLSelectElement | null;
       if (sel && sel.options.length >= 2) {
@@ -2039,9 +2152,31 @@ class KoalaGameApp {
       }
     }
 
+    // Settings-specific select options
+    const setSelectLabels: [string, string[]][] = [
+      ["set-hp", [t("optHp3"), t("optHp4"), t("optHp5")]],
+      ["set-cap", [t("optCap2"), t("optCap3"), t("optCapNone")]],
+      ["set-toplu", [t("optToplu1"), t("optToplu2")]],
+      ["set-arming", [t("optArmingOn"), t("optArmingOff")]],
+      ["set-tiebreak", [t("optTieCur"), t("optTieSeat")]],
+      ["set-winner-k1", [t("optWinnerK1On"), t("optWinnerK1Off")]],
+      ["set-self-clear", [t("optSelfClearOn"), t("optSelfClearOff")]],
+    ];
+    for (const [selId, labels] of setSelectLabels) {
+      const sel = $(selId) as HTMLSelectElement | null;
+      if (sel) {
+        labels.forEach((lbl, idx) => {
+          if (sel.options[idx]) sel.options[idx].textContent = lbl;
+        });
+      }
+    }
+
     // Re-render current view so cards, heroes, badges, and prompts update live
     this.lastHandKey = "";
     if (this.state) this.render();
+    if (this.soloPaused && this.mode === "solo") {
+      this.setPrompt(t("pausedPrompt"), true);
+    }
   }
 
   private bindEvents() {
@@ -2272,7 +2407,7 @@ class KoalaGameApp {
     const btnHomeTheme = $("btn-home-theme");
     const syncTheme = () => {
       const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-      const label = isDark ? "☀️ Açık Tema" : "🌙 Koyu Tema";
+      const label = isDark ? t("lightTheme") : t("darkTheme");
       btnTheme.textContent = label;
       btnHomeTheme.textContent = label;
       this.scene.setTheme(isDark);

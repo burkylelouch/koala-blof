@@ -36,11 +36,11 @@
           <span class="menu-caret">▾</span>
         </button>
         <div class="mini-stats">
-          <span title="Kalan Deste">🃏 <b id="deck-count">0</b></span>
+          <span id="stat-deck" title="Kalan Deste">🃏 <b id="deck-count">0</b></span>
           <span class="dot">·</span>
-          <span title="Çöp Yığını">🗑️ <b id="discard-count">0</b></span>
+          <span id="stat-discard" title="Çöp Yığını">🗑️ <b id="discard-count">0</b></span>
           <span class="dot">·</span>
-          <span title="Tur">Tur <b id="round-num">1/10</b></span>
+          <span id="stat-round" title="Tur"><span id="lbl-round-word">Tur</span> <b id="round-num">1/10</b></span>
         </div>
         <span class="soft-pill accent hidden" id="room-pill"></span>
       </div>
@@ -48,12 +48,12 @@
       <!-- Collapsible Dropdown Menu -->
       <div id="menu-dropdown" class="menu-dropdown">
         <div class="menu-header">
-          <span class="brand-title">🐨 Koala Blöf</span>
-          <span class="soft-pill" id="top-badge">v0.5 • 4 Can</span>
+          <span class="brand-title" id="menu-brand-title">🐨 Koala Blöf</span>
+          <span class="soft-pill" id="top-badge">v0.6 • 4 Can</span>
         </div>
 
         <div class="menu-group">
-          <div class="menu-label">Oyun Modu</div>
+          <div class="menu-label" id="lbl-game-mode">Oyun Modu</div>
           <div class="mode-switch" id="mode-switch">
             <button type="button" id="btn-mode-solo" class="active">🤖 Tek Oyunculu</button>
             <button type="button" id="btn-mode-online">🌐 Online Oda</button>
@@ -62,7 +62,7 @@
 
         <div class="menu-group" id="menu-player-row">
           <div class="menu-row">
-            <span>Oyuncu Sayısı</span>
+            <span id="lbl-player-count">Oyuncu Sayısı</span>
             <select id="player-count" title="Oyuncu Sayısı">
               <option value="3">3 Kişi</option>
               <option value="4">4 Kişi</option>
@@ -128,8 +128,8 @@
             <p>Akıllı koala botlara karşı hemen 3D masaya otur.</p>
             <div class="home-count-row">
               <label class="home-select-group">
-                <span>Masa:</span>
-                <select id="home-player-count">
+                <span id="lbl-home-table">Masa:</span>
+                <select id="home-player-count" title="Oyuncu Sayısı">
                   <option value="3">3 Kişi</option>
                   <option value="4">4 Kişi</option>
                   <option value="5">5 Kişi</option>
@@ -137,7 +137,7 @@
                 </select>
               </label>
               <label class="home-select-group">
-                <span>Tur:</span>
+                <span id="lbl-home-rounds">Tur:</span>
                 <select id="home-total-rounds" title="Tur Sayısı">
                   <option value="5">5 Tur</option>
                   <option value="10" selected>10 Tur</option>
@@ -145,7 +145,7 @@
                 </select>
               </label>
               <label class="home-select-group">
-                <span>Kahraman:</span>
+                <span id="lbl-home-heroes">Kahraman:</span>
                 <select id="home-heroes" title="Kahramanlar">
                   <option value="1" selected>Açık</option>
                   <option value="0">Kapalı</option>
@@ -223,19 +223,19 @@
       <div id="view-lobby" class="cozy-modal-card hidden">
         <div class="room-code-box">
           <div>
-            <div class="small-label">ODA KODU</div>
+            <div class="small-label" id="lbl-room-code">ODA KODU</div>
             <div class="room-code" id="lobby-code">----</div>
           </div>
           <button type="button" id="btn-lobby-copy" class="btn-warm">🔗 Linki Kopyala</button>
         </div>
         <div class="small-label" style="margin-bottom: 6px">
-          Oyuncular (<span id="lobby-count">0</span>/6)
+          <span id="lbl-lobby-players">Oyuncular</span> (<span id="lobby-count">0</span>/6)
         </div>
         <div class="member-list" id="lobby-members"></div>
 
         <div id="host-controls" class="hidden">
           <div class="lobby-rounds-row">
-            <span>🏆 Tur Sayısı</span>
+            <span id="lbl-lobby-rounds">🏆 Tur Sayısı</span>
             <select id="lobby-rounds" title="Tur Sayısı">
               <option value="5">5 Tur</option>
               <option value="10" selected>10 Tur</option>
@@ -243,7 +243,7 @@
             </select>
           </div>
           <div class="lobby-rounds-row">
-            <span>🦸 Kahramanlar</span>
+            <span id="lbl-lobby-heroes">🦸 Kahramanlar</span>
             <select id="lobby-heroes" title="Kahramanlar">
               <option value="1" selected>Açık</option>
               <option value="0">Kapalı</option>
@@ -317,19 +317,19 @@
       <div class="drawer-body">
         <div class="drawer-section">
           <div class="section-head">
-            <h3>🏆 Lobi Skoru</h3>
+            <h3 id="lbl-lobby-score">🏆 Lobi Skoru</h3>
             <button type="button" id="btn-reset-score" class="tiny-btn">Sıfırla</button>
           </div>
           <div class="score-grid" id="score-grid"></div>
         </div>
 
         <div class="drawer-section hidden" id="chat-section">
-          <h3>💬 Blöf Sohbeti</h3>
+          <h3 id="lbl-bluff-chat">💬 Blöf Sohbeti</h3>
           <div class="emotes">
-            <button type="button" data-emote="🐨 Kesin blöf!">🐨 Blöf!</button>
-            <button type="button" data-emote="💣 Patlıyorum!">💣 Patlıyorum!</button>
-            <button type="button" data-emote="😇 Tamamen masumum">😇 Masumum</button>
-            <button type="button" data-emote="😈 Orada tuzak var!">😈 Tuzak!</button>
+            <button type="button" id="btn-emote-1" data-emote="🐨 Kesin blöf!">🐨 Blöf!</button>
+            <button type="button" id="btn-emote-2" data-emote="💣 Patlıyorum!">💣 Patlıyorum!</button>
+            <button type="button" id="btn-emote-3" data-emote="😇 Tamamen masumum">😇 Masumum</button>
+            <button type="button" id="btn-emote-4" data-emote="😈 Orada tuzak var!">😈 Tuzak!</button>
           </div>
           <div class="chat-list" id="chat-list"></div>
           <div class="form-row" style="margin: 6px 0 0">
@@ -339,7 +339,7 @@
         </div>
 
         <div class="drawer-section">
-          <h3>📜 Maç Günlüğü</h3>
+          <h3 id="lbl-match-log">📜 Maç Günlüğü</h3>
           <div class="log-list" id="log-list"></div>
         </div>
       </div>
@@ -359,7 +359,7 @@
     <div class="modal-backdrop" id="hero-pick-backdrop">
       <div class="modal hero-pick-modal">
         <div class="hero-pick-header">
-          <span class="soft-pill">🦸 KAHRAMAN SEÇİMİ</span>
+          <span class="soft-pill" id="hero-pick-pill">🦸 KAHRAMAN SEÇİMİ</span>
           <h2>Bu El İçin Kahramanını Seç!</h2>
           <p>Sana sunulan 2 rastgele kahramandan 1'ini seçerek masaya otur.</p>
         </div>
@@ -371,7 +371,7 @@
     <div class="modal-backdrop" id="discover-backdrop">
       <div class="modal discover-modal">
         <div class="hero-pick-header">
-          <span class="soft-pill">✨ DİLEKÇİ — KADER KAŞİFİ</span>
+          <span class="soft-pill" id="discover-pill">✨ DİLEKÇİ — KADER KAŞİFİ</span>
           <h2>Desteden 1 Kart Seç!</h2>
           <p>Seçtiğin kart eline gelir, diğer 2 kart desteye geri karışır.</p>
         </div>
@@ -402,10 +402,10 @@
     <!-- Rules / Balance Settings Modal -->
     <div class="modal-backdrop" id="settings-backdrop">
       <div class="modal">
-        <h2>⚙️ Kural & Denge Ayarları</h2>
-        <p>Değişiklikler <b>Yeni El</b> başlatıldığında geçerli olur.</p>
+        <h2 id="settings-title">⚙️ Kural & Denge Ayarları</h2>
+        <p id="settings-note">Değişiklikler <b>Yeni El</b> başlatıldığında geçerli olur.</p>
         <div class="setting-row">
-          <span>Seri Tur Sayısı</span>
+          <span id="lbl-set-total-rounds">Seri Tur Sayısı</span>
           <select id="set-total-rounds">
             <option value="5">5 Tur</option>
             <option value="10" selected>10 Tur</option>
@@ -413,7 +413,7 @@
           </select>
         </div>
         <div class="setting-row">
-          <span>🦸 Kahramanlar</span>
+          <span id="lbl-set-heroes">🦸 Kahramanlar</span>
           <select id="set-heroes">
             <option value="1" selected>Açık</option>
             <option value="0">Kapalı</option>
@@ -427,7 +427,7 @@
           </select>
         </div>
         <div class="setting-row">
-          <span>Başlangıç / Maks. Can</span>
+          <span id="lbl-set-hp">Başlangıç / Maks. Can</span>
           <select id="set-hp">
             <option value="3">3 Can</option>
             <option value="4" selected>4 Can (v0.5)</option>
@@ -435,7 +435,7 @@
           </select>
         </div>
         <div class="setting-row">
-          <span>Tek Olay Hasar Tavanı</span>
+          <span id="lbl-set-cap">Tek Olay Hasar Tavanı</span>
           <select id="set-cap">
             <option value="2">2 Can</option>
             <option value="3" selected>3 Can (v0.5)</option>
@@ -443,35 +443,35 @@
           </select>
         </div>
         <div class="setting-row">
-          <span>Toplu Hasar Gücü</span>
+          <span id="lbl-set-toplu">Toplu Hasar Gücü</span>
           <select id="set-toplu">
             <option value="1" selected>1 Hasar (v0.5)</option>
             <option value="2">2 Hasar</option>
           </select>
         </div>
         <div class="setting-row">
-          <span>Hazırlık Kuralı (1 tur)</span>
+          <span id="lbl-set-arming">Hazırlık Kuralı (1 tur)</span>
           <select id="set-arming">
             <option value="1" selected>Açık (v0.5)</option>
             <option value="0">Kapalı (v0.2)</option>
           </select>
         </div>
         <div class="setting-row">
-          <span>Aynı Anda Ölüm Önceliği</span>
+          <span id="lbl-set-tiebreak">Aynı Anda Ölüm Önceliği</span>
           <select id="set-tiebreak">
             <option value="cur" selected>Sırası olan → Saat yönü</option>
             <option value="seat">K1 &gt; K2 &gt; ... &gt; K6</option>
           </select>
         </div>
         <div class="setting-row">
-          <span>Önceki Kazanan K1 Başlasın</span>
+          <span id="lbl-set-winner-k1">Önceki Kazanan K1 Başlasın</span>
           <select id="set-winner-k1">
             <option value="1" selected>Açık (v0.5 Lobi)</option>
             <option value="0">Kapalı (Hep Sen K1)</option>
           </select>
         </div>
         <div class="setting-row">
-          <span>Kendi Slotunu Kaldırma</span>
+          <span id="lbl-set-self-clear">Kendi Slotunu Kaldırma</span>
           <select id="set-self-clear">
             <option value="1" selected>Açık (v0.5)</option>
             <option value="0">Kapalı</option>

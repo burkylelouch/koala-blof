@@ -3,11 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>🐨 Koala Blöf — Kurallar & Kartlar</title>
+  <title>🐨 Koala Blöf — Kurallar &amp; Kartlar</title>
   <script>
     (() => {
       const t = localStorage.getItem("koala-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       document.documentElement.setAttribute("data-theme", t);
+      const l = localStorage.getItem("koala-lang") === "en" ? "en" : "tr";
+      document.documentElement.lang = l;
     })();
   </script>
   <style>
@@ -34,8 +36,14 @@
       --tab-active-bg: #2f7d60;
       --tab-active-ink: #fffdf9;
       --rule-border: rgba(60, 52, 46, 0.12);
-      --tag-bg: rgba(47, 125, 96, 0.12);
-      --tag-ink: #1e5b44;
+      --tag-bg: rgba(47, 125, 96, 0.11);
+      --tag-bg-hover: rgba(47, 125, 96, 0.22);
+      --tag-ink: #1b5c43;
+      --tag-ring: rgba(47, 125, 96, 0.3);
+      --hero-tag-bg: rgba(217, 146, 20, 0.14);
+      --hero-tag-bg-hover: rgba(217, 146, 20, 0.26);
+      --hero-tag-ink: #8a5200;
+      --hero-tag-ring: rgba(217, 146, 20, 0.34);
       --banner-grad-1: #fff3ea;
       --banner-grad-2: #fffaf0;
       --chain-line: rgba(60, 52, 46, 0.16);
@@ -65,8 +73,14 @@
       --tab-active-bg: #4fd1a5;
       --tab-active-ink: #10201a;
       --rule-border: rgba(255, 255, 255, 0.1);
-      --tag-bg: rgba(90, 224, 168, 0.15);
-      --tag-ink: #83f0c2;
+      --tag-bg: rgba(90, 224, 168, 0.14);
+      --tag-bg-hover: rgba(90, 224, 168, 0.26);
+      --tag-ink: #8ef2c7;
+      --tag-ring: rgba(90, 224, 168, 0.36);
+      --hero-tag-bg: rgba(255, 209, 92, 0.15);
+      --hero-tag-bg-hover: rgba(255, 209, 92, 0.28);
+      --hero-tag-ink: #ffe08a;
+      --hero-tag-ring: rgba(255, 209, 92, 0.38);
       --banner-grad-1: #241f1e;
       --banner-grad-2: #1d2622;
       --chain-line: rgba(255, 255, 255, 0.16);
@@ -103,8 +117,15 @@
       font-weight: 800;
       color: var(--link);
     }
+    .header-controls {
+      margin-top: 14px;
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
     .theme-btn {
-      margin-top: 12px;
       font-family: inherit;
       font-weight: 800;
       font-size: 0.85rem;
@@ -115,7 +136,7 @@
       color: var(--ink);
       cursor: pointer;
       box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
-      transition: transform 0.1s ease;
+      transition: transform 0.1s ease, background 0.15s ease;
     }
     .theme-btn:hover { transform: translateY(-1px); }
 
@@ -173,6 +194,17 @@
       max-width: 1180px;
       margin: 0 auto;
     }
+    .rules-title-row {
+      margin: 30px 0 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .rules-title-row:first-child {
+      margin-top: 4px;
+    }
     .rules-block-title {
       margin: 30px 0 16px;
       font-size: 1.32rem;
@@ -182,8 +214,20 @@
       gap: 10px;
       letter-spacing: -0.01em;
     }
-    .rules-block-title:first-child {
-      margin-top: 4px;
+    .rules-title-row .rules-block-title {
+      margin: 0;
+    }
+    .rules-hint {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--cream);
+      border: 1.5px solid var(--rule-border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
     .rule-card {
       background: var(--cream);
@@ -200,14 +244,21 @@
       font-size: 1.08rem;
       color: var(--ink);
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
     }
     .rule-card p {
       margin: 0 0 10px;
     }
     .rule-card p:last-child {
       margin-bottom: 0;
+    }
+    .hero-ref-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
     }
     .goal-banner {
       background: linear-gradient(135deg, var(--banner-grad-1), var(--banner-grad-2));
@@ -309,15 +360,111 @@
       color: var(--ink);
       font-size: 0.96rem;
     }
-    .card-tag {
+
+    /* Interactive Inline Card & Hero References */
+    .card-ref {
       display: inline-block;
-      padding: 1px 7px;
+      padding: 0 7px 1px;
       border-radius: 7px;
       background: var(--tag-bg);
       color: var(--tag-ink);
       font-weight: 800;
-      font-size: 0.88em;
+      font-size: 0.9em;
+      line-height: 1.38;
       white-space: nowrap;
+      cursor: help;
+      border-bottom: 1.5px dotted currentColor;
+      transition: background 0.14s ease, box-shadow 0.14s ease;
+    }
+    .card-ref:hover,
+    .card-ref:focus-visible {
+      background: var(--tag-bg-hover);
+      box-shadow: 0 0 0 2px var(--tag-ring);
+      outline: none;
+    }
+    .card-ref.hero-ref {
+      background: var(--hero-tag-bg);
+      color: var(--hero-tag-ink);
+    }
+    .card-ref.hero-ref:hover,
+    .card-ref.hero-ref:focus-visible {
+      background: var(--hero-tag-bg-hover);
+      box-shadow: 0 0 0 2px var(--hero-tag-ring);
+    }
+
+    /* Floating Hover Preview Card */
+    .hover-preview {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 999;
+      pointer-events: none;
+      width: 245px;
+      opacity: 1;
+      transition: opacity 0.12s ease;
+    }
+    .hover-preview.hidden {
+      display: none;
+      opacity: 0;
+    }
+    .hover-preview .card,
+    .hover-preview .hero-card {
+      padding: 10px;
+      border-radius: 17px;
+      border-width: 3.5px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28), 0 4px 12px rgba(0, 0, 0, 0.14);
+      transform: none !important;
+    }
+    .hover-preview .card-header {
+      margin-bottom: 6px;
+      gap: 6px;
+    }
+    .hover-preview .card-name {
+      font-size: 0.94rem;
+    }
+    .hover-preview .badge {
+      font-size: 0.66rem;
+      padding: 2px 7px;
+      white-space: nowrap;
+    }
+    .hover-preview .art-wrap {
+      aspect-ratio: 4 / 4.2;
+      border-radius: 11px;
+    }
+    .hover-preview .art-wrap img {
+      object-position: center 20%;
+    }
+    .hover-preview .new-art-ph {
+      padding: 12px;
+      gap: 5px;
+    }
+    .hover-preview .new-art-ph .big-ico {
+      font-size: 2.5rem;
+    }
+    .hover-preview .card-body {
+      margin-top: 8px;
+      font-size: 0.77rem;
+      line-height: 1.38;
+      gap: 5px;
+    }
+    .hover-preview .effect-box {
+      padding: 6px 8px;
+      border-radius: 9px;
+      font-size: 0.77rem;
+      line-height: 1.38;
+    }
+    .hover-preview .effect-label {
+      font-size: 0.68rem;
+    }
+    .hover-preview .count-pill {
+      padding-top: 4px;
+      font-size: 0.72rem;
+    }
+    .hover-preview .hero-icon-box {
+      width: 40px;
+      height: 40px;
+      font-size: 1.45rem;
+      border-radius: 12px;
     }
 
     /* Priority Chain */
@@ -455,7 +602,7 @@
       }
     }
 
-    /* Existing Card & Hero Gallery Styles */
+    /* Card & Hero Gallery Styles */
     .section-title {
       max-width: 1180px;
       margin: 36px auto 16px;
@@ -493,6 +640,7 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 8px;
+      gap: 6px;
     }
     .card-name {
       font-weight: 800;
@@ -505,6 +653,7 @@
       border-radius: 999px;
       background: var(--accent, #8ec5b6);
       color: #2f2924;
+      white-space: nowrap;
     }
     .art-wrap {
       width: 100%;
@@ -520,24 +669,6 @@
       height: 100%;
       object-fit: cover;
       display: block;
-    }
-    .placeholder {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 18px;
-      color: var(--muted);
-      font-size: 0.88rem;
-      line-height: 1.45;
-      background: linear-gradient(145deg, var(--placeholder-1), var(--placeholder-2));
-    }
-    .placeholder span {
-      font-size: 2rem;
-      margin-bottom: 8px;
     }
     .card-body {
       margin-top: 10px;
@@ -646,12 +777,15 @@
 </head>
 <body>
   <header>
-    <h1>🐨 Koala Blöf — Kurallar</h1>
-    <p>3–6 Kişilik Ters Kural Masa Oyunu • 5 Kahraman + 69 Kartlık Deste (23 Benzersiz Kart) • <a href="/" class="header-link">🎮 3D Oyunu Oyna →</a></p>
-    <button type="button" id="btn-theme" class="theme-btn" title="Tema değiştir">🌙 Koyu Mod</button>
+    <h1 id="header-title">🐨 Koala Blöf — Kurallar</h1>
+    <p id="header-subtitle"></p>
+    <div class="header-controls">
+      <button type="button" id="btn-theme" class="theme-btn" title="Tema değiştir">🌙 Koyu Mod</button>
+      <button type="button" id="btn-lang" class="theme-btn" title="Switch to English">🌐 English</button>
+    </div>
   </header>
 
-  <nav class="page-tabs" role="tablist" aria-label="Sayfa Bölümleri">
+  <nav id="page-tabs-nav" class="page-tabs" role="tablist" aria-label="Sayfa Bölümleri">
     <button type="button" id="btn-tab-rules" class="page-tab-btn active" role="tab" aria-selected="true" aria-controls="tab-rules" data-tab="rules">
       📖 Kurallar
     </button>
@@ -660,318 +794,1020 @@
     </button>
   </nav>
 
-  <!-- SECTION 1: KURALLAR -->
-  <section id="tab-rules" class="tab-panel" role="tabpanel" aria-labelledby="btn-tab-rules">
-    <div class="rules-container">
-      <h2 class="rules-block-title">🎯 Oyunun Genel Amacı &amp; Temel Oynanış</h2>
+  <!-- SECTION 1: RULES (rendered dynamically in TR / EN with hoverable card & hero references) -->
+  <section id="tab-rules" class="tab-panel" role="tabpanel" aria-labelledby="btn-tab-rules"></section>
 
-      <div class="goal-banner">
-        <div class="goal-icon">💀</div>
-        <div>
-          <h3>Amaç (Ters Kural!)</h3>
-          <p>
-            Herkes <strong>4 can</strong> ve <strong>4 kartla</strong> başlar.
-            <strong>0 cana ilk düşen oyuncu eli kazanır!</strong>
-            Rakiplerin ölmesini engelle, kendine ölümcül tuzaklar ve bombalar kur, blöfle masayı karıştır.
-          </p>
-        </div>
-      </div>
-
-      <div class="rules-overview-grid">
-        <article class="rule-card" style="--accent: #4fd1a5;">
-          <h3>🔄 Tur Akışı (Saat Yönünde)</h3>
-          <ol class="step-list">
-            <li>
-              <span class="step-num">1</span>
-              <span>Tur başı aktif durum kartları kontrol edilir (<span class="card-tag">Saatli Bomba</span> sayacı / <span class="card-tag">Vadeli Çekim</span>).</span>
-            </li>
-            <li>
-              <span class="step-num">2</span>
-              <span>Desteden <strong>1 kart</strong> çekersin.</span>
-            </li>
-            <li>
-              <span class="step-num">3</span>
-              <span>Turunda en fazla <strong>1 Durum Kartı</strong> (veya kendi slotunu kaldırma) + <strong>1 Hamle Kartı</strong> + varsa <strong>Kahraman Yeteneği</strong> oynayabilirsin (35 sn tur süresi).</span>
-            </li>
-            <li>
-              <span class="step-num">4</span>
-              <span>Tur sonunda elinde en fazla <strong>5 kart</strong> kalabilir (<span class="card-tag">İstifçi</span> için 6); fazlalıkları çöpe atarsın.</span>
-            </li>
-          </ol>
-        </article>
-
-        <div class="rules-sub-stack">
-          <article class="rule-card" style="--accent: #56b4e9;">
-            <h3>🃏 Açık vs. Gizli Durum Kartı</h3>
-            <div class="mode-split">
-              <div class="mode-box">
-                <strong>☀️ Açık</strong>
-                Herkes görür, <strong>güçlendirilmiş</strong> etkisi çalışır.
-              </div>
-              <div class="mode-box">
-                <strong>🌑 Gizli</strong>
-                Kimse göremez, blöf yaparsın ama <strong>zayıf</strong> etkisi çalışır.
-              </div>
-            </div>
-          </article>
-
-          <div class="rules-mini-grid">
-            <article class="rule-card" style="--accent: #ff6b5b;">
-              <h3>♻️ Deste Biterse</h3>
-              <p>Çöp yığını yeniden karıştırılır ve <strong>masadaki herkes 1 hasar alır!</strong></p>
-            </article>
-            <article class="rule-card" style="--accent: #ffd15c;">
-              <h3>🦸 Kahramanlar</h3>
-              <p>El başında her oyuncuya 2 rastgele kahramandan 1'ini seçme hakkı verilir (isteğe bağlı açılıp kapatılabilir).</p>
-            </article>
-          </div>
-        </div>
-      </div>
-
-      <h2 class="rules-block-title">❓ Sık Karıştırılan Durumlar</h2>
-
-      <article class="rule-card priority-card" style="--accent: #a87ffb;">
-        <h3>⚡ 1. Kartların Hasar Öncelik Sırası (Tam Zincir)</h3>
-        <p>Bir hasar olayı gerçekleştiğinde efektler masada tam olarak aşağıdaki sırayla çözülür:</p>
-        <ol class="priority-chain">
-          <li class="priority-item" style="--step-color: #ffd15c;">
-            <div class="priority-rail"><span class="priority-num">1</span><span class="priority-connector"></span></div>
-            <div class="priority-content">
-              <span class="priority-name">Paratoner</span>
-              <span>— Yalnızca tekil hasarı üzerine çeker; açıksa <strong>+1 hasar</strong>.</span>
-            </div>
-          </li>
-          <li class="priority-item" style="--step-color: #ff9f43;">
-            <div class="priority-rail"><span class="priority-num">2</span><span class="priority-connector"></span></div>
-            <div class="priority-content">
-              <span class="priority-name">Tuzak</span>
-              <span>— Yalnızca tekil hasarı saldıran kişiye geri yansıtır; açıksa sahibine <strong>+1 can</strong>.</span>
-            </div>
-          </li>
-          <li class="priority-item" style="--step-color: #56b4e9;">
-            <div class="priority-rail"><span class="priority-num">3</span><span class="priority-connector"></span></div>
-            <div class="priority-content">
-              <span class="priority-name">Kalkan Duvarı</span>
-              <span>— Hasarı tamamen engeller; açık <strong>2 yük</strong>, gizli <strong>1 yük</strong>.</span>
-            </div>
-          </li>
-          <li class="priority-item" style="--step-color: #74c0fc;">
-            <div class="priority-rail"><span class="priority-num">4</span><span class="priority-connector"></span></div>
-            <div class="priority-content">
-              <span class="priority-name">Koruyucu'nun Gizli Kalkanı</span>
-              <span>— Slot işgal etmeden gelen ilk hasarı tamamen engeller.</span>
-            </div>
-          </li>
-          <li class="priority-item" style="--step-color: #b38cf7;">
-            <div class="priority-rail"><span class="priority-num">5</span><span class="priority-connector"></span></div>
-            <div class="priority-content">
-              <span class="priority-name">Kefil</span>
-              <span>— Seçili hedefin hasarını üstlenir; açıksa <strong>+1 hasar</strong>.</span>
-            </div>
-          </li>
-          <li class="priority-item" style="--step-color: #ffa94d;">
-            <div class="priority-rail"><span class="priority-num">6</span><span class="priority-connector"></span></div>
-            <div class="priority-content">
-              <span class="priority-name">Tek Olay Hasar Tavanı</span>
-              <span>— Tek seferde en fazla <strong>3 hasar</strong> yenir — <strong>istisna:</strong> Açık <span class="card-tag">Saatli Bomba</span> ve Açık <span class="card-tag">Fedai</span> tavana takılmaz!</span>
-            </div>
-          </li>
-          <li class="priority-item" style="--step-color: #f783ac;">
-            <div class="priority-rail"><span class="priority-num">7</span><span class="priority-connector"></span></div>
-            <div class="priority-content">
-              <span class="priority-name">Fedai</span>
-              <span>— Hedef bu hasarla ölecekse önüne atlar; açıksa canı kaç olursa olsun <strong>anında ölür ve kazanır!</strong></span>
-            </div>
-          </li>
-          <li class="priority-item" style="--step-color: #4fd1a5;">
-            <div class="priority-rail"><span class="priority-num">8</span><span class="priority-connector"></span></div>
-            <div class="priority-content">
-              <span class="priority-name">Yerine Çek (Tepki)</span>
-              <span>— 5 sn anonim tepki penceresinde oynanabilir; hasarı iptal eder, hedef yerine <strong>2 kart</strong> çeker.</span>
-            </div>
-          </li>
-          <li class="priority-item highlight-final" style="--step-color: #ff6b5b;">
-            <div class="priority-rail"><span class="priority-num">9</span><span class="priority-connector"></span></div>
-            <div class="priority-content">
-              <span class="priority-name">Can Düşüşü</span>
-              <span>— Hiçbiri engellemezse can düşer; <strong>0 cana düşen kazanır!</strong></span>
-            </div>
-          </li>
-        </ol>
-      </article>
-
-      <div class="faq-grid">
-        <article class="rule-card faq-card span-2" style="--accent: #56b4e9;">
-          <h3>🧭 2. Hasar Önce Kime Uygulanır? (Saat Yönü Kuralı)</h3>
-          <ul class="faq-list">
-            <li>
-              <span class="card-tag">Toplu Hasar</span>: Oynayan oyuncudan başlayarak <strong>saat yönünde</strong> (<code>Sırası olan → +1 → +2 ...</code>) uygulanır; <span class="card-tag">Paratoner</span> ve <span class="card-tag">Tuzak</span> toplu hasarda tetiklenmez ama <span class="card-tag">Kalkan Duvarı</span>, <span class="card-tag">Koruyucu</span>, <span class="card-tag">Kefil</span>, <span class="card-tag">Fedai</span> ve <span class="card-tag">Yerine Çek</span> çalışır.
-            </li>
-            <li>
-              Birden fazla <span class="card-tag">Paratoner</span> aktifse: <strong>Tur sırası olan oyuncudan başlayarak saat yönünde ilk aktif Paratoner</strong> hasarı çeker.
-            </li>
-            <li>
-              Birden fazla <span class="card-tag">Kefil</span> veya <span class="card-tag">Fedai</span> aynı hedefi seçmişse: <strong>Hedeften başlayarak saat yönünde ilk aktif kart</strong> tetiklenir.
-            </li>
-            <li>
-              Birden fazla oyuncu aynı anda <span class="card-tag">Yerine Çek</span> oynarsa: <strong>Tur sırası olan oyuncudan başlayarak saat yönünde ilk oyuncunun</strong> kartı harcanır; diğerinin kartı boşa gitmez.
-            </li>
-          </ul>
-        </article>
-
-        <article class="rule-card faq-card" style="--accent: #ff6b5b;">
-          <h3>💀 3. Aynı Anda Birden Fazla Kişi 0 Cana Düşerse Kim Kazanır?</h3>
-          <p>
-            <span class="card-tag">Toplu Hasar</span> veya deste yeniden karıştırma hasarıyla aynı anda 2+ oyuncu 0 cana düşerse, varsayılan kurala göre <strong>tur sırası olan oyuncudan başlayarak saat yönünde ilk gelen oyuncu</strong> ilk ölen sayılır ve eli kazanır! (Kural ayarlarından <code>K1 &gt; K2 &gt; ... &gt; K6</code> koltuk sırasına da değiştirilebilir.)
-          </p>
-        </article>
-
-        <article class="rule-card faq-card" style="--accent: #ffd15c;">
-          <h3>⏱️ 4. Hazırlık Kuralı (Arming — 1 Tur Bekleme)</h3>
-          <p>
-            Masaya yeni konulan durum kartları <strong>konulduğu turun sonunda</strong> silahlanır; yani oynandığı tur içinde hemen tetiklenmez.
-          </p>
-        </article>
-
-        <article class="rule-card faq-card" style="--accent: #4fd1a5;">
-          <h3>🔦 5. Gizli Kart <span class="card-tag">Aç</span> İle Açılırsa Güçlenir mi?</h3>
-          <p>
-            <strong>Hayır!</strong> Gizli oynanmış bir kart sonradan <span class="card-tag">Aç</span> ile açıldığında herkes tarafından görünür ama <strong>zayıf (gizli) etkisinde</strong> kalmaya devam eder. Güçlü etki yalnızca en baştan açık oynanan kartlarda geçerlidir.
-          </p>
-        </article>
-
-        <article class="rule-card faq-card" style="--accent: #a87ffb;">
-          <h3>🤫 6. <span class="card-tag">Sustur</span> ve Kendi Slotunu Kaldırma</h3>
-          <ul class="faq-list">
-            <li>
-              <span class="card-tag">Sustur</span>, seçilen durum kartını susturan oyuncunun bir sonraki turunun başına kadar devre dışı bırakır (bomba sayacı ilerlemez, kalkan/tuzak çalışmaz).
-            </li>
-            <li>
-              Kendi önündeki istenmeyen bir durum kartını, o turdaki <strong>Durum hakkını</strong> kullanarak çöpe atabilirsin.
-            </li>
-          </ul>
-        </article>
-      </div>
-
-      <div class="rules-cta-bar">
-        <button type="button" id="btn-go-cards" class="rules-cta-btn">🃏 Tüm Kartları &amp; Kahramanları İncele →</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- SECTION 2: KARTLAR -->
+  <!-- SECTION 2: CARDS & HEROES -->
   <section id="tab-cards" class="tab-panel hidden" role="tabpanel" aria-labelledby="btn-tab-cards">
-    <h2 class="section-title">🦸 Kahramanlar (5 Benzersiz Koala)</h2>
+    <h2 id="title-heroes" class="section-title"></h2>
     <div class="hero-grid" id="hero-grid"></div>
 
-    <h2 class="section-title">⚔️ Hamle Kartları (15 Benzersiz Kart • 45 Adet)</h2>
+    <h2 id="title-actions" class="section-title"></h2>
     <div class="grid" id="action-grid"></div>
 
-    <h2 class="section-title">🛡️ Durum Kartları (8 Benzersiz Kart • 24 Adet)</h2>
+    <h2 id="title-statuses" class="section-title"></h2>
     <div class="grid" id="status-grid"></div>
   </section>
 
+  <!-- FLOATING HOVER CARD / HERO PREVIEW -->
+  <div id="card-hover-preview" class="hover-preview hidden" aria-hidden="true"></div>
+
   <script>
+    const LANG_KEY = "koala-lang";
+    let currentLang = localStorage.getItem(LANG_KEY) === "en" ? "en" : "tr";
+
+    const UI = {
+      tr: {
+        docTitle: "🐨 Koala Blöf — Kurallar & Kartlar",
+        headerTitle: "🐨 Koala Blöf — Kurallar",
+        headerSubPrefix: "3–6 Kişilik Ters Kural Masa Oyunu • 5 Kahraman + 69 Kartlık Deste (23 Benzersiz Kart) • ",
+        playLink: "🎮 3D Oyunu Oyna →",
+        themeDark: "🌙 Koyu Mod",
+        themeLight: "☀️ Açık Mod",
+        themeTitle: "Tema değiştir",
+        langBtn: "🌐 English",
+        langTitle: "Switch to English",
+        tabsAria: "Sayfa Bölümleri",
+        tabRules: "📖 Kurallar",
+        tabCards: "🃏 Kartlar",
+        secHeroes: "🦸 Kahramanlar (5 Benzersiz Koala)",
+        secActions: "⚔️ Hamle Kartları (15 Benzersiz Kart • 45 Adet)",
+        secStatuses: "🛡️ Durum Kartları (8 Benzersiz Kart • 24 Adet)",
+        effectLabel: "Etki",
+        openLabel: "Açık (Güçlü)",
+        hiddenLabel: "Gizli (Zayıf)",
+        activeSkill: "Aktif Yetenek",
+        passiveSkill: "Pasif Yetenek",
+        newCardTag: "YENİ KART",
+        artPending: "Görsel bekleniyor",
+        deckCount: (n) => `Destede ${n} adet`
+      },
+      en: {
+        docTitle: "🐨 Koala Bluff — Rules & Cards",
+        headerTitle: "🐨 Koala Bluff — Rules",
+        headerSubPrefix: "3–6 Player Reverse-Rule Tabletop Game • 5 Heroes + 69-Card Deck (23 Unique Cards) • ",
+        playLink: "🎮 Play 3D Game →",
+        themeDark: "🌙 Dark Mode",
+        themeLight: "☀️ Light Mode",
+        themeTitle: "Toggle theme",
+        langBtn: "🌐 Türkçe",
+        langTitle: "Türkçeye geç",
+        tabsAria: "Page Sections",
+        tabRules: "📖 Rules",
+        tabCards: "🃏 Cards",
+        secHeroes: "🦸 Heroes (5 Unique Koalas)",
+        secActions: "⚔️ Action Cards (15 Unique • 45 Total)",
+        secStatuses: "🛡️ Status Cards (8 Unique • 24 Total)",
+        effectLabel: "Effect",
+        openLabel: "Open (Strong)",
+        hiddenLabel: "Hidden (Weak)",
+        activeSkill: "Active Skill",
+        passiveSkill: "Passive Skill",
+        newCardTag: "NEW CARD",
+        artPending: "Artwork pending",
+        deckCount: (n) => `${n} in deck`
+      }
+    };
+
     const heroes = [
-      { id: "koruyucu", name: "Koruyucu", title: "Kalkan Ustası", kind: "Aktif", limit: "Elde 1", accent: "#56B4E9", icon: "🛡️", desc: "Seçtiğin oyuncunun önüne gelecek ilk hasarı engelleyen gizli bir kalkan bariyeri kurar (durum slotunu işgal etmez)." },
-      { id: "illuzyonist", name: "İllüzyonist", title: "Blöf Sihirbazı", kind: "Aktif", limit: "Elde 2", accent: "#B38CF7", icon: "🎩", desc: "Hedefsiz 6 durum kartından rastgele 2 olasılık görürsün; ikisinden biri gerçek olan gizli kartı durum hakkı harcamadan boş bir slota koyarsın (hangisi gerçek, sen bile bilmezsin!)." },
-      { id: "dilekci", name: "Dilekçi", title: "Kader Kaşifi", kind: "Aktif", limit: "Elde 1", accent: "#FFD15C", icon: "✨", desc: "Elinden 1 kartı desteye karıştırır; destenin üstündeki 3 karta bakıp 1'ini seçerek eline alırsın." },
-      { id: "istifci", name: "İstifçi", title: "Kart Koleksiyoncusu", kind: "Pasif", limit: "Pasif", accent: "#6DD5B0", icon: "🎒", desc: "El limitin 5 yerine 6 olur. Turunda Durum veya Hamle hakkından en az birini kullanmazsan tur sonunda +1 kart çekersin." },
-      { id: "doktor", name: "Doktor", title: "Ters Şifacı", kind: "Aktif", limit: "Elde 1", accent: "#FF7B6B", icon: "🩺", desc: "Kendine +1 Can (Şifa) basma bedeliyle bu tur fazladan 1 Hamle Kartı oynayabilirsin." }
+      {
+        id: "koruyucu",
+        kind: "active",
+        accent: "#56B4E9",
+        icon: "🛡️",
+        tr: {
+          name: "Koruyucu",
+          title: "Kalkan Ustası",
+          limit: "Elde 1",
+          desc: "Seçtiğin oyuncunun önüne gelecek ilk hasarı engelleyen gizli bir kalkan bariyeri kurar (durum slotunu işgal etmez)."
+        },
+        en: {
+          name: "Guardian",
+          title: "Shield Master",
+          limit: "1/Round",
+          desc: "Places a hidden shield barrier on a chosen player that blocks their next damage (does not use status slot)."
+        }
+      },
+      {
+        id: "illuzyonist",
+        kind: "active",
+        accent: "#B38CF7",
+        icon: "🎩",
+        tr: {
+          name: "İllüzyonist",
+          title: "Blöf Sihirbazı",
+          limit: "Elde 2",
+          desc: "Hedefsiz 6 durum kartından rastgele 2 olasılık görürsün; ikisinden biri gerçek olan gizli kartı durum hakkı harcamadan boş bir slota koyarsın (hangisi gerçek, sen bile bilmezsin!)."
+        },
+        en: {
+          name: "Illusionist",
+          title: "Bluff Magician",
+          limit: "2/Round",
+          desc: "See 2 random possibilities from the 6 targetless status cards; place the hidden card (1 of the 2 is real!) onto any empty slot for free."
+        }
+      },
+      {
+        id: "dilekci",
+        kind: "active",
+        accent: "#FFD15C",
+        icon: "✨",
+        tr: {
+          name: "Dilekçi",
+          title: "Kader Kaşifi",
+          limit: "Elde 1",
+          desc: "Elinden 1 kartı desteye karıştırır; destenin üstündeki 3 karta bakıp 1'ini seçerek eline alırsın."
+        },
+        en: {
+          name: "Wisher",
+          title: "Fate Seeker",
+          limit: "1/Round",
+          desc: "Shuffles 1 card from your hand into the deck; look at the top 3 cards and pick 1 to keep."
+        }
+      },
+      {
+        id: "istifci",
+        kind: "passive",
+        accent: "#6DD5B0",
+        icon: "🎒",
+        tr: {
+          name: "İstifçi",
+          title: "Kart Koleksiyoncusu",
+          limit: "Pasif",
+          desc: "El limitin 5 yerine 6 olur. Turunda Durum veya Hamle hakkından en az birini kullanmazsan tur sonunda +1 kart çekersin."
+        },
+        en: {
+          name: "Hoarder",
+          title: "Card Collector",
+          limit: "Passive",
+          desc: "Your hand limit increases from 5 to 6. If you leave at least one play right (Status or Action) unused, draw +1 extra card at end of turn."
+        }
+      },
+      {
+        id: "doktor",
+        kind: "active",
+        accent: "#FF7B6B",
+        icon: "🩺",
+        tr: {
+          name: "Doktor",
+          title: "Ters Şifacı",
+          limit: "Elde 1",
+          desc: "Kendine +1 Can (Şifa) basma bedeliyle bu tur fazladan 1 Hamle Kartı oynayabilirsin."
+        },
+        en: {
+          name: "Doctor",
+          title: "Reverse Healer",
+          limit: "1/Round",
+          desc: "Heal yourself for +1 HP to gain +1 extra Action card play this turn."
+        }
+      }
     ];
 
     const cards = [
-      { id: "hasar", group: "action", name: "Hasar", type: "Hamle", count: 4, accent: "#FF6B5B", img: "../assets/cards/hasar.jpg", desc: "Başka bir oyuncuya 2 hasar verir." },
-      { id: "cifte_hasar", group: "action", name: "Çifte Hasar", type: "Hamle", count: 2, accent: "#FF6B5B", img: "../assets/cards/cifte_hasar.jpg", desc: "Başka bir oyuncuya 3 hasar verir." },
-      { id: "toplu_hasar", group: "action", name: "Toplu Hasar", type: "Hamle", count: 3, accent: "#FF6B5B", img: "../assets/cards/toplu_hasar.jpg", desc: "Oynayan dahil herkes 1 hasar alır." },
-      { id: "sifa", group: "action", name: "Şifa", type: "Hamle", count: 3, accent: "#4FD1A5", img: "../assets/cards/sifa.jpg", desc: "Seçtiğin oyuncuya +1 can verir (en fazla 4 can)." },
-      { id: "kart_cek", group: "action", name: "Kart Çek", type: "Hamle", count: 5, accent: "#FFD15C", img: "../assets/cards/kart_cek.jpg", desc: "Desteden 2 kart çekersin." },
-      { id: "yerine_cek", group: "action", name: "Yerine Çek", type: "Hamle", count: 3, accent: "#4FD1A5", img: "../assets/cards/yerine_cek.jpg", desc: "Tepki: Hasarı iptal eder, hedef oyuncu yerine 2 kart çeker." },
-      { id: "ac", group: "action", name: "Aç", type: "Hamle", count: 3, accent: "#A87FFB", img: "../assets/cards/ac.jpg", desc: "Seçtiğin gizli durum kartını açığa çıkarır (zayıf etkisinde kalır)." },
-      { id: "yok_et", group: "action", name: "Yok Et", type: "Hamle", count: 4, accent: "#A87FFB", img: "../assets/cards/yok_et.jpg", desc: "Seçtiğin bir durum kartını çöpe atar." },
-      { id: "takas", group: "action", name: "Takas", type: "Hamle", count: 5, accent: "#A87FFB", img: "../assets/cards/takas.jpg", desc: "Masadaki iki oyuncunun durum kartlarını yer değiştirir." },
-      { id: "bak", group: "action", name: "Bak", type: "Hamle", count: 2, accent: "#FFD15C", img: "../assets/cards/bak.jpg", desc: "Bir gizli durum kartına yalnızca sen bakarsın." },
-      { id: "hirsiz", group: "action", name: "Hırsız", type: "Hamle", count: 2, accent: "#FFD15C", img: "../assets/cards/hirsiz.jpg", desc: "Seçtiğin rakibin elinden rastgele 1 kart çalarsın." },
-      { id: "kaydir", group: "action", name: "Kaydır", type: "Hamle", count: 2, accent: "#A87FFB", img: "../assets/cards/kaydir.jpg", desc: "Masadaki tüm durum kartları saat yönünde 1 kişi kayar." },
-      { id: "sustur", group: "action", name: "Sustur", type: "Hamle", count: 3, accent: "#A87FFB", img: "../assets/cards/sustur.jpg", desc: "Seçtiğin bir durum kartını 1 tam tur boyunca devre dışı bırakır." },
-      { id: "kaotik_donusum", group: "action", name: "Kaotik Dönüşüm", type: "Hamle • Yeni", count: 2, accent: "#B38CF7", img: "", icon: "🌀", desc: "Masadaki bir durum kartını çöpe atar; desteden çıkan ilk durum kartını aynı slota gizli olarak koyar." },
-      { id: "kopyala", group: "action", name: "Kopyala", type: "Hamle • Yeni", count: 2, accent: "#FFD15C", img: "", icon: "🪞", desc: "Çöp yığınındaki en son oynanan Hamle Kartının etkisini aynen kopyalar." },
-      { id: "fedai", group: "status", name: "Fedai", type: "Durum", count: 3, accent: "#56B4E9", img: "../assets/cards/fedai.jpg", open: "Seçtiğin oyuncu ölecekse, kaç canın olursa olsun onun yerine sen ölürsün (sen kazanırsın).", hidden: "Seçtiğin oyuncu ölecekse son hasarını sen alırsın; yalnızca 0 cana düşersen ölürsün." },
-      { id: "kefil", group: "status", name: "Kefil", type: "Durum", count: 3, accent: "#56B4E9", img: "../assets/cards/kefil.jpg", open: "Seçtiğin oyuncunun alacağı bir sonraki hasarı +1 ekstra hasarla sen alırsın (tek seferlik).", hidden: "Seçtiğin oyuncunun alacağı bir sonraki hasarı aynen sen alırsın (tek seferlik)." },
-      { id: "saatli_bomba", group: "status", name: "Saatli Bomba", type: "Durum", count: 3, accent: "#56B4E9", img: "../assets/cards/saatli_bomba.jpg", open: "2 tur sonra patlar, sahibine 4 hasar (anında ölüm) verir.", hidden: "2 tur sonra patlar, sahibine 3 hasar verir." },
-      { id: "paratoner", group: "status", name: "Paratoner", type: "Durum", count: 3, accent: "#56B4E9", img: "../assets/cards/paratoner.jpg", open: "Masada herhangi birine oynanan bir sonraki tekil hasar +1 ekstra hasarla sana yönlenir (tek seferlik).", hidden: "Masada herhangi birine oynanan bir sonraki tekil hasar aynen sana yönlenir (tek seferlik)." },
-      { id: "tuzak", group: "status", name: "Tuzak", type: "Durum", count: 3, accent: "#56B4E9", img: "../assets/cards/tuzak.jpg", open: "Sahibine atılan tekil hasar saldırgana geri döner ve Tuzak sahibi +1 can kazanır (tek seferlik).", hidden: "Sahibine atılan tekil hasar saldırgana geri döner (tek seferlik)." },
-      { id: "kalkan_duvari", group: "status", name: "Kalkan Duvarı", type: "Durum", count: 3, accent: "#56B4E9", img: "../assets/cards/kalkan_duvari.jpg", open: "Sahibine gelecek 2 ayrı hasar olayını engeller.", hidden: "Sahibine gelecek 1 hasar olayını engeller." },
-      { id: "sahte", group: "status", name: "Sahte (Blöf)", type: "Durum • Boş", count: 4, accent: "#D9D4C7", img: "../assets/cards/sahte.jpg", hidden: "Hiçbir etkisi yoktur; blöf yapmak ve slot işgal etmek için kullanılır. (Açık oynanmaz — koala yok!)" },
-      { id: "vadeli_cekim", group: "status", name: "Vadeli Çekim", type: "Durum • Yeni", count: 2, accent: "#56B4E9", img: "", icon: "⏳", open: "1 tur sonra açılıp çöpe gider, sahibine 3 kart çektirir.", hidden: "1 tur sonra açılıp çöpe gider, sahibine 2 kart çektirir." }
+      {
+        id: "hasar", group: "action", count: 4, accent: "#FF6B5B", img: "../assets/cards/hasar.jpg",
+        tr: { name: "Hasar", type: "Hamle", desc: "Başka bir oyuncuya 2 hasar verir." },
+        en: { name: "Strike", type: "Action", desc: "Deals 2 damage to another player." }
+      },
+      {
+        id: "cifte_hasar", group: "action", count: 2, accent: "#FF6B5B", img: "../assets/cards/cifte_hasar.jpg",
+        tr: { name: "Çifte Hasar", type: "Hamle", desc: "Başka bir oyuncuya 3 hasar verir." },
+        en: { name: "Double Strike", type: "Action", desc: "Deals 3 damage to another player." }
+      },
+      {
+        id: "toplu_hasar", group: "action", count: 3, accent: "#FF6B5B", img: "../assets/cards/toplu_hasar.jpg",
+        tr: { name: "Toplu Hasar", type: "Hamle", desc: "Oynayan dahil herkes 1 hasar alır." },
+        en: { name: "Mass Strike", type: "Action", desc: "Everyone including you takes 1 damage." }
+      },
+      {
+        id: "sifa", group: "action", count: 3, accent: "#4FD1A5", img: "../assets/cards/sifa.jpg",
+        tr: { name: "Şifa", type: "Hamle", desc: "Seçtiğin oyuncuya +1 can verir (en fazla 4 can)." },
+        en: { name: "Heal", type: "Action", desc: "Gives +1 HP to target player (max 4 HP)." }
+      },
+      {
+        id: "kart_cek", group: "action", count: 5, accent: "#FFD15C", img: "../assets/cards/kart_cek.jpg",
+        tr: { name: "Kart Çek", type: "Hamle", desc: "Desteden 2 kart çekersin." },
+        en: { name: "Draw Cards", type: "Action", desc: "Draw 2 cards from the deck." }
+      },
+      {
+        id: "yerine_cek", group: "action", count: 3, accent: "#4FD1A5", img: "../assets/cards/yerine_cek.jpg",
+        tr: { name: "Yerine Çek", type: "Hamle", desc: "Tepki: Hasarı iptal eder, hedef oyuncu yerine 2 kart çeker." },
+        en: { name: "Draw Instead", type: "Action", desc: "Reaction: Cancels damage; target draws 2 cards instead." }
+      },
+      {
+        id: "ac", group: "action", count: 3, accent: "#A87FFB", img: "../assets/cards/ac.jpg",
+        tr: { name: "Aç", type: "Hamle", desc: "Seçtiğin gizli durum kartını açığa çıkarır (zayıf etkisinde kalır)." },
+        en: { name: "Reveal", type: "Action", desc: "Reveals a hidden status card (stays in weak effect)." }
+      },
+      {
+        id: "yok_et", group: "action", count: 4, accent: "#A87FFB", img: "../assets/cards/yok_et.jpg",
+        tr: { name: "Yok Et", type: "Hamle", desc: "Seçtiğin bir durum kartını çöpe atar." },
+        en: { name: "Destroy", type: "Action", desc: "Discards a status card on the table." }
+      },
+      {
+        id: "takas", group: "action", count: 5, accent: "#A87FFB", img: "../assets/cards/takas.jpg",
+        tr: { name: "Takas", type: "Hamle", desc: "Masadaki iki oyuncunun durum kartlarını yer değiştirir." },
+        en: { name: "Swap", type: "Action", desc: "Swaps two players' status cards." }
+      },
+      {
+        id: "bak", group: "action", count: 2, accent: "#FFD15C", img: "../assets/cards/bak.jpg",
+        tr: { name: "Bak", type: "Hamle", desc: "Bir gizli durum kartına yalnızca sen bakarsın." },
+        en: { name: "Peek", type: "Action", desc: "Secretly look at a hidden status card." }
+      },
+      {
+        id: "hirsiz", group: "action", count: 2, accent: "#FFD15C", img: "../assets/cards/hirsiz.jpg",
+        tr: { name: "Hırsız", type: "Hamle", desc: "Seçtiğin rakibin elinden rastgele 1 kart çalarsın." },
+        en: { name: "Thief", type: "Action", desc: "Steal 1 random card from an opponent's hand." }
+      },
+      {
+        id: "kaydir", group: "action", count: 2, accent: "#A87FFB", img: "../assets/cards/kaydir.jpg",
+        tr: { name: "Kaydır", type: "Hamle", desc: "Masadaki tüm durum kartları saat yönünde 1 kişi kayar." },
+        en: { name: "Shift", type: "Action", desc: "All status cards shift 1 seat clockwise." }
+      },
+      {
+        id: "sustur", group: "action", count: 3, accent: "#A87FFB", img: "../assets/cards/sustur.jpg",
+        tr: { name: "Sustur", type: "Hamle", desc: "Seçtiğin bir durum kartını 1 tam tur boyunca devre dışı bırakır." },
+        en: { name: "Silence", type: "Action", desc: "Disables a status card for 1 full round." }
+      },
+      {
+        id: "kaotik_donusum", group: "action", count: 2, accent: "#B38CF7", img: "", icon: "🌀",
+        tr: { name: "Kaotik Dönüşüm", type: "Hamle • Yeni", desc: "Masadaki bir durum kartını çöpe atar; desteden çıkan ilk durum kartını aynı slota gizli olarak koyar." },
+        en: { name: "Chaotic Shift", type: "Action • New", desc: "Discards a status card; places the top status card from deck face-down in its slot." }
+      },
+      {
+        id: "kopyala", group: "action", count: 2, accent: "#FFD15C", img: "", icon: "🪞",
+        tr: { name: "Kopyala", type: "Hamle • Yeni", desc: "Çöp yığınındaki en son oynanan Hamle Kartının etkisini aynen kopyalar." },
+        en: { name: "Copycat", type: "Action • New", desc: "Copies the effect of the last played Action card in the discard pile." }
+      },
+      {
+        id: "fedai", group: "status", count: 3, accent: "#56B4E9", img: "../assets/cards/fedai.jpg",
+        tr: {
+          name: "Fedai", type: "Durum",
+          open: "Seçtiğin oyuncu ölecekse, kaç canın olursa olsun onun yerine sen ölürsün (sen kazanırsın).",
+          hidden: "Seçtiğin oyuncu ölecekse son hasarını sen alırsın; yalnızca 0 cana düşersen ölürsün."
+        },
+        en: {
+          name: "Bodyguard", type: "Status",
+          open: "If target would die, you die instead regardless of your HP (you win!).",
+          hidden: "If target would die, you take their final hit; you die only if dropped to 0 HP."
+        }
+      },
+      {
+        id: "kefil", group: "status", count: 3, accent: "#56B4E9", img: "../assets/cards/kefil.jpg",
+        tr: {
+          name: "Kefil", type: "Durum",
+          open: "Seçtiğin oyuncunun alacağı bir sonraki hasarı +1 ekstra hasarla sen alırsın (tek seferlik).",
+          hidden: "Seçtiğin oyuncunun alacağı bir sonraki hasarı aynen sen alırsın (tek seferlik)."
+        },
+        en: {
+          name: "Guarantor", type: "Status",
+          open: "Take target's next damage with +1 extra damage (one-time).",
+          hidden: "Take target's next damage as-is (one-time)."
+        }
+      },
+      {
+        id: "saatli_bomba", group: "status", count: 3, accent: "#56B4E9", img: "../assets/cards/saatli_bomba.jpg",
+        tr: {
+          name: "Saatli Bomba", type: "Durum",
+          open: "2 tur sonra patlar, sahibine 4 hasar (anında ölüm) verir.",
+          hidden: "2 tur sonra patlar, sahibine 3 hasar verir."
+        },
+        en: {
+          name: "Time Bomb", type: "Status",
+          open: "Explodes in 2 turns, instantly killing its owner.",
+          hidden: "Explodes in 2 turns, dealing 3 damage to its owner."
+        }
+      },
+      {
+        id: "paratoner", group: "status", count: 3, accent: "#56B4E9", img: "../assets/cards/paratoner.jpg",
+        tr: {
+          name: "Paratoner", type: "Durum",
+          open: "Masada herhangi birine oynanan bir sonraki tekil hasar +1 ekstra hasarla sana yönlenir (tek seferlik).",
+          hidden: "Masada herhangi birine oynanan bir sonraki tekil hasar aynen sana yönlenir (tek seferlik)."
+        },
+        en: {
+          name: "Lightning Rod", type: "Status",
+          open: "Redirects the next single-target hit to you with +1 extra damage (one-time).",
+          hidden: "Redirects the next single-target hit to you as-is (one-time)."
+        }
+      },
+      {
+        id: "tuzak", group: "status", count: 3, accent: "#56B4E9", img: "../assets/cards/tuzak.jpg",
+        tr: {
+          name: "Tuzak", type: "Durum",
+          open: "Sahibine atılan tekil hasar saldırgana geri döner ve Tuzak sahibi +1 can kazanır (tek seferlik).",
+          hidden: "Sahibine atılan tekil hasar saldırgana geri döner (tek seferlik)."
+        },
+        en: {
+          name: "Trap", type: "Status",
+          open: "Reflects single-target damage to attacker and heals owner +1 HP (one-time).",
+          hidden: "Reflects single-target damage back to attacker (one-time)."
+        }
+      },
+      {
+        id: "kalkan_duvari", group: "status", count: 3, accent: "#56B4E9", img: "../assets/cards/kalkan_duvari.jpg",
+        tr: {
+          name: "Kalkan Duvarı", type: "Durum",
+          open: "Sahibine gelecek 2 ayrı hasar olayını engeller.",
+          hidden: "Sahibine gelecek 1 hasar olayını engeller."
+        },
+        en: {
+          name: "Shield Wall", type: "Status",
+          open: "Blocks the next 2 separate damage events.",
+          hidden: "Blocks the next 1 damage event."
+        }
+      },
+      {
+        id: "sahte", group: "status", count: 4, accent: "#D9D4C7", img: "../assets/cards/sahte.jpg",
+        tr: {
+          name: "Sahte (Blöf)", type: "Durum • Boş",
+          hidden: "Hiçbir etkisi yoktur; blöf yapmak ve slot işgal etmek için kullanılır. (Açık oynanmaz — koala yok!)"
+        },
+        en: {
+          name: "Decoy", type: "Status • Bluff",
+          hidden: "No effect; used to bluff and occupy a status slot. (Cannot be played Open — no koala!)"
+        }
+      },
+      {
+        id: "vadeli_cekim", group: "status", count: 2, accent: "#56B4E9", img: "", icon: "⏳",
+        tr: {
+          name: "Vadeli Çekim", type: "Durum • Yeni",
+          open: "1 tur sonra açılıp çöpe gider, sahibine 3 kart çektirir.",
+          hidden: "1 tur sonra açılıp çöpe gider, sahibine 2 kart çektirir."
+        },
+        en: {
+          name: "Delayed Draw", type: "Status • New",
+          open: "Triggers next turn and draws 3 cards.",
+          hidden: "Triggers next turn and draws 2 cards."
+        }
+      }
     ];
 
-    function renderHero(h) {
-      const el = document.createElement("article");
-      el.className = "hero-card";
-      el.style.setProperty("--accent", h.accent);
-      el.innerHTML = `
-        <div class="hero-top">
-          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-            <div class="hero-icon-box">${h.icon}</div>
-            <div style="min-width:0;">
-              <div class="card-name">${h.name}</div>
-              <div class="hero-title-sub">${h.title}</div>
+    const heroesById = Object.fromEntries(heroes.map(h => [h.id, h]));
+    const cardsById = Object.fromEntries(cards.map(c => [c.id, c]));
+
+    function makeCardRef(id, customLabel, lang = currentLang) {
+      const c = cardsById[id];
+      const label = customLabel || (c ? c[lang].name : id);
+      return `<span class="card-ref" data-card-id="${id}" tabindex="0">${label}</span>`;
+    }
+
+    function makeHeroRef(id, customLabel, lang = currentLang) {
+      const h = heroesById[id];
+      const label = customLabel || (h ? h[lang].name : id);
+      return `<span class="card-ref hero-ref" data-hero-id="${id}" tabindex="0">${label}</span>`;
+    }
+
+    function buildHeroCardMarkup(h, lang) {
+      const u = UI[lang];
+      const t = h[lang];
+      const skillLabel = h.kind === "passive" ? u.passiveSkill : u.activeSkill;
+      return `
+        <article class="hero-card" style="--accent: ${h.accent};">
+          <div class="hero-top">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <div class="hero-icon-box">${h.icon}</div>
+              <div style="min-width:0;">
+                <div class="card-name">${t.name}</div>
+                <div class="hero-title-sub">${t.title}</div>
+              </div>
+            </div>
+            <span class="badge">${t.limit}</span>
+          </div>
+          <div class="effect-box"><span class="effect-label">${skillLabel}</span>${t.desc}</div>
+        </article>
+      `;
+    }
+
+    function buildCardMarkup(c, lang) {
+      const u = UI[lang];
+      const t = c[lang];
+      const artHtml = c.img
+        ? `<img src="${c.img}" alt="${t.name}" />`
+        : `<div class="new-art-ph"><span class="big-ico">${c.icon || "🐨"}</span><span class="new-art-tag">${u.newCardTag}</span><small style="font-weight:700;opacity:0.8;">${u.artPending}</small></div>`;
+      let bodyHtml = "";
+      if (t.desc) {
+        bodyHtml += `<div class="effect-box"><span class="effect-label">${u.effectLabel}</span>${t.desc}</div>`;
+      }
+      if (t.open) {
+        bodyHtml += `<div class="effect-box"><span class="effect-label">${u.openLabel}</span>${t.open}</div>`;
+      }
+      if (t.hidden) {
+        bodyHtml += `<div class="effect-box"><span class="effect-label">${u.hiddenLabel}</span>${t.hidden}</div>`;
+      }
+      return `
+        <article class="card" style="--accent: ${c.accent};">
+          <div class="card-header">
+            <span class="card-name">${t.name}</span>
+            <span class="badge">${t.type}</span>
+          </div>
+          <div class="art-wrap">${artHtml}</div>
+          <div class="card-body">
+            ${bodyHtml}
+            <div class="count-pill"><span>${u.deckCount(c.count)}</span><strong>×${c.count}</strong></div>
+          </div>
+        </article>
+      `;
+    }
+
+    function buildRulesHtml(lang) {
+      const cardRef = (id, customLabel) => makeCardRef(id, customLabel, lang);
+      const heroRef = (id, customLabel) => makeHeroRef(id, customLabel, lang);
+      if (lang === "en") {
+        return `
+          <div class="rules-container">
+            <div class="rules-title-row">
+              <h2 class="rules-block-title">🎯 Game Objective &amp; Core Gameplay</h2>
+              <span class="rules-hint">💡 Hover any highlighted card or hero to preview</span>
+            </div>
+
+            <div class="goal-banner">
+              <div class="goal-icon">💀</div>
+              <div>
+                <h3>Objective (Reverse Rule!)</h3>
+                <p>
+                  Everyone starts with <strong>4 HP</strong> and <strong>4 cards</strong>.
+                  <strong>The first player to drop to 0 HP wins the round!</strong>
+                  Keep opponents alive, set deadly traps and bombs on yourself, and bluff your way to defeat.
+                </p>
+              </div>
+            </div>
+
+            <div class="rules-overview-grid">
+              <article class="rule-card" style="--accent: #4fd1a5;">
+                <h3>🔄 Turn Flow (Clockwise)</h3>
+                <ol class="step-list">
+                  <li>
+                    <span class="step-num">1</span>
+                    <span>Start-of-turn active status cards resolve (${cardRef("saatli_bomba")} countdown / ${cardRef("vadeli_cekim")}).</span>
+                  </li>
+                  <li>
+                    <span class="step-num">2</span>
+                    <span>Draw <strong>1 card</strong> from the deck.</span>
+                  </li>
+                  <li>
+                    <span class="step-num">3</span>
+                    <span>Play up to <strong>1 Status Card</strong> (or clear your own slot) + <strong>1 Action Card</strong> + your <strong>Hero Skill</strong> if available (35s turn timer).</span>
+                  </li>
+                  <li>
+                    <span class="step-num">4</span>
+                    <span>At the end of your turn, you may keep up to <strong>5 cards</strong> (6 for ${heroRef("istifci")}); discard any excess.</span>
+                  </li>
+                </ol>
+              </article>
+
+              <div class="rules-sub-stack">
+                <article class="rule-card" style="--accent: #56b4e9;">
+                  <h3>🃏 Open vs. Hidden Status Card</h3>
+                  <div class="mode-split">
+                    <div class="mode-box">
+                      <strong>☀️ Open</strong>
+                      Visible to everyone; its <strong>empowered</strong> effect triggers.
+                    </div>
+                    <div class="mode-box">
+                      <strong>🌑 Hidden</strong>
+                      Secret bluff; nobody sees it, but its <strong>weaker</strong> effect triggers (${cardRef("sahte")} can only be played Hidden).
+                    </div>
+                  </div>
+                </article>
+
+                <div class="rules-mini-grid">
+                  <article class="rule-card" style="--accent: #ff6b5b;">
+                    <h3>♻️ Empty Deck</h3>
+                    <p>The discard pile reshuffles and <strong>everyone at the table takes 1 damage!</strong></p>
+                  </article>
+                  <article class="rule-card" style="--accent: #ffd15c;">
+                    <h3>🦸 Heroes</h3>
+                    <p>At round start, each player picks 1 of 2 random heroes (can be toggled on or off in settings).</p>
+                    <p class="hero-ref-row">${heroRef("koruyucu")} ${heroRef("illuzyonist")} ${heroRef("dilekci")} ${heroRef("istifci")} ${heroRef("doktor")}</p>
+                  </article>
+                </div>
+              </div>
+            </div>
+
+            <h2 class="rules-block-title">❓ Frequently Asked Rules &amp; Edge Cases</h2>
+
+            <article class="rule-card priority-card" style="--accent: #a87ffb;">
+              <h3>⚡ 1. Damage Resolution Priority Order (Full Chain)</h3>
+              <p>Whenever a damage event occurs, effects resolve in this exact order across the table:</p>
+              <ol class="priority-chain">
+                <li class="priority-item" style="--step-color: #ffd15c;">
+                  <div class="priority-rail"><span class="priority-num">1</span><span class="priority-connector"></span></div>
+                  <div class="priority-content">
+                    <span class="priority-name">${cardRef("paratoner")}</span>
+                    <span>— Redirects single-target damage only; <strong>+1 extra damage</strong> if Open.</span>
+                  </div>
+                </li>
+                <li class="priority-item" style="--step-color: #ff9f43;">
+                  <div class="priority-rail"><span class="priority-num">2</span><span class="priority-connector"></span></div>
+                  <div class="priority-content">
+                    <span class="priority-name">${cardRef("tuzak")}</span>
+                    <span>— Reflects single-target damage back to the attacker; <strong>+1 HP</strong> to owner if Open.</span>
+                  </div>
+                </li>
+                <li class="priority-item" style="--step-color: #56b4e9;">
+                  <div class="priority-rail"><span class="priority-num">3</span><span class="priority-connector"></span></div>
+                  <div class="priority-content">
+                    <span class="priority-name">${cardRef("kalkan_duvari")}</span>
+                    <span>— Completely blocks damage; <strong>2 charges</strong> if Open, <strong>1 charge</strong> if Hidden.</span>
+                  </div>
+                </li>
+                <li class="priority-item" style="--step-color: #74c0fc;">
+                  <div class="priority-rail"><span class="priority-num">4</span><span class="priority-connector"></span></div>
+                  <div class="priority-content">
+                    <span class="priority-name">${heroRef("koruyucu")}'s Hidden Shield</span>
+                    <span>— Blocks the next incoming damage without occupying a status slot.</span>
+                  </div>
+                </li>
+                <li class="priority-item" style="--step-color: #b38cf7;">
+                  <div class="priority-rail"><span class="priority-num">5</span><span class="priority-connector"></span></div>
+                  <div class="priority-content">
+                    <span class="priority-name">${cardRef("kefil")}</span>
+                    <span>— Takes the chosen target's damage instead; <strong>+1 extra damage</strong> if Open.</span>
+                  </div>
+                </li>
+                <li class="priority-item" style="--step-color: #ffa94d;">
+                  <div class="priority-rail"><span class="priority-num">6</span><span class="priority-connector"></span></div>
+                  <div class="priority-content">
+                    <span class="priority-name">Single-Event Damage Cap</span>
+                    <span>— At most <strong>3 damage</strong> per single event — <strong>exception:</strong> Open ${cardRef("saatli_bomba")} and Open ${cardRef("fedai")} bypass the cap!</span>
+                  </div>
+                </li>
+                <li class="priority-item" style="--step-color: #f783ac;">
+                  <div class="priority-rail"><span class="priority-num">7</span><span class="priority-connector"></span></div>
+                  <div class="priority-content">
+                    <span class="priority-name">${cardRef("fedai")}</span>
+                    <span>— Jumps in if target would die; if Open, <strong>dies instantly regardless of HP and wins!</strong></span>
+                  </div>
+                </li>
+                <li class="priority-item" style="--step-color: #4fd1a5;">
+                  <div class="priority-rail"><span class="priority-num">8</span><span class="priority-connector"></span></div>
+                  <div class="priority-content">
+                    <span class="priority-name">${cardRef("yerine_cek")} (Reaction)</span>
+                    <span>— Playable during the 5s anonymous reaction window; cancels damage and target draws <strong>2 cards</strong> instead.</span>
+                  </div>
+                </li>
+                <li class="priority-item highlight-final" style="--step-color: #ff6b5b;">
+                  <div class="priority-rail"><span class="priority-num">9</span><span class="priority-connector"></span></div>
+                  <div class="priority-content">
+                    <span class="priority-name">HP Loss</span>
+                    <span>— If nothing blocks it, HP drops; <strong>the first player to reach 0 HP wins!</strong></span>
+                  </div>
+                </li>
+              </ol>
+            </article>
+
+            <div class="faq-grid">
+              <article class="rule-card faq-card span-2" style="--accent: #56b4e9;">
+                <h3>🧭 2. Who Takes Damage First? (Clockwise Rule)</h3>
+                <ul class="faq-list">
+                  <li>
+                    ${cardRef("toplu_hasar")}: Resolves <strong>clockwise</strong> starting from the active player (<code>Active → +1 → +2 ...</code>); ${cardRef("paratoner")} and ${cardRef("tuzak")} do not trigger on mass damage, while ${cardRef("kalkan_duvari")}, ${heroRef("koruyucu")}, ${cardRef("kefil")}, ${cardRef("fedai")}, and ${cardRef("yerine_cek")} all work.
+                  </li>
+                  <li>
+                    Multiple active ${cardRef("paratoner")} cards: The <strong>first active ${cardRef("paratoner")} clockwise starting from the active turn player</strong> redirects the damage.
+                  </li>
+                  <li>
+                    Multiple ${cardRef("kefil")} or ${cardRef("fedai")} cards linked to the same target: The <strong>first active card clockwise starting from the target</strong> triggers.
+                  </li>
+                  <li>
+                    Multiple players playing ${cardRef("yerine_cek")} at once: The <strong>first player clockwise starting from the active turn player</strong> spends their card; the other player's card is not wasted.
+                  </li>
+                </ul>
+              </article>
+
+              <article class="rule-card faq-card" style="--accent: #ff6b5b;">
+                <h3>💀 3. Who Wins on Simultaneous 0-HP?</h3>
+                <p>
+                  If 2+ players drop to 0 HP simultaneously from ${cardRef("toplu_hasar")} or empty-deck reshuffle damage, by default <strong>the first player clockwise starting from the active turn player</strong> counts as dying first and wins the round! (Can be switched to <code>K1 &gt; K2 &gt; ... &gt; K6</code> seat order in Settings.)
+                </p>
+              </article>
+
+              <article class="rule-card faq-card" style="--accent: #ffd15c;">
+                <h3>⏱️ 4. Arming Rule (1-Turn Delay)</h3>
+                <p>
+                  Newly placed status cards arm <strong>at the end of the turn they are placed</strong>; they will not trigger immediately during that same turn.
+                </p>
+              </article>
+
+              <article class="rule-card faq-card" style="--accent: #4fd1a5;">
+                <h3>🔦 5. Does ${cardRef("ac")} Empower a Hidden Card?</h3>
+                <p>
+                  <strong>No!</strong> When a hidden status card is revealed with ${cardRef("ac")}, everyone can see it, but it <strong>stays in its weak (hidden) effect</strong>. The strong effect only applies to cards originally played Open.
+                </p>
+              </article>
+
+              <article class="rule-card faq-card" style="--accent: #a87ffb;">
+                <h3>🤫 6. ${cardRef("sustur")} &amp; Clearing Your Own Slot</h3>
+                <ul class="faq-list">
+                  <li>
+                    ${cardRef("sustur")} disables the target status card until the start of the silencing player's next turn (bomb countdown pauses; shields and traps won't trigger).
+                  </li>
+                  <li>
+                    You can discard an unwanted status card from your own slot by spending your <strong>Status play</strong> for that turn.
+                  </li>
+                </ul>
+              </article>
+            </div>
+
+            <div class="rules-cta-bar">
+              <button type="button" id="btn-go-cards" class="rules-cta-btn">🃏 Browse All Cards &amp; Heroes →</button>
             </div>
           </div>
-          <span class="badge">${h.limit}</span>
+        `;
+      }
+
+      return `
+        <div class="rules-container">
+          <div class="rules-title-row">
+            <h2 class="rules-block-title">🎯 Oyunun Genel Amacı &amp; Temel Oynanış</h2>
+            <span class="rules-hint">💡 Kart veya kahraman isimlerinin üzerine gelerek önizleyebilirsin</span>
+          </div>
+
+          <div class="goal-banner">
+            <div class="goal-icon">💀</div>
+            <div>
+              <h3>Amaç (Ters Kural!)</h3>
+              <p>
+                Herkes <strong>4 can</strong> ve <strong>4 kartla</strong> başlar.
+                <strong>0 cana ilk düşen oyuncu eli kazanır!</strong>
+                Rakiplerin ölmesini engelle, kendine ölümcül tuzaklar ve bombalar kur, blöfle masayı karıştır.
+              </p>
+            </div>
+          </div>
+
+          <div class="rules-overview-grid">
+            <article class="rule-card" style="--accent: #4fd1a5;">
+              <h3>🔄 Tur Akışı (Saat Yönünde)</h3>
+              <ol class="step-list">
+                <li>
+                  <span class="step-num">1</span>
+                  <span>Tur başı aktif durum kartları kontrol edilir (${cardRef("saatli_bomba")} sayacı / ${cardRef("vadeli_cekim")}).</span>
+                </li>
+                <li>
+                  <span class="step-num">2</span>
+                  <span>Desteden <strong>1 kart</strong> çekersin.</span>
+                </li>
+                <li>
+                  <span class="step-num">3</span>
+                  <span>Turunda en fazla <strong>1 Durum Kartı</strong> (veya kendi slotunu kaldırma) + <strong>1 Hamle Kartı</strong> + varsa <strong>Kahraman Yeteneği</strong> oynayabilirsin (35 sn tur süresi).</span>
+                </li>
+                <li>
+                  <span class="step-num">4</span>
+                  <span>Tur sonunda elinde en fazla <strong>5 kart</strong> kalabilir (${heroRef("istifci")} için 6); fazlalıkları çöpe atarsın.</span>
+                </li>
+              </ol>
+            </article>
+
+            <div class="rules-sub-stack">
+              <article class="rule-card" style="--accent: #56b4e9;">
+                <h3>🃏 Açık vs. Gizli Durum Kartı</h3>
+                <div class="mode-split">
+                  <div class="mode-box">
+                    <strong>☀️ Açık</strong>
+                    Herkes görür, <strong>güçlendirilmiş</strong> etkisi çalışır.
+                  </div>
+                  <div class="mode-box">
+                    <strong>🌑 Gizli</strong>
+                    Kimse göremez, blöf yaparsın ama <strong>zayıf</strong> etkisi çalışır (${cardRef("sahte", "Sahte")} yalnızca gizli oynanır).
+                  </div>
+                </div>
+              </article>
+
+              <div class="rules-mini-grid">
+                <article class="rule-card" style="--accent: #ff6b5b;">
+                  <h3>♻️ Deste Biterse</h3>
+                  <p>Çöp yığını yeniden karıştırılır ve <strong>masadaki herkes 1 hasar alır!</strong></p>
+                </article>
+                <article class="rule-card" style="--accent: #ffd15c;">
+                  <h3>🦸 Kahramanlar</h3>
+                  <p>El başında her oyuncuya 2 rastgele kahramandan 1'ini seçme hakkı verilir (isteğe bağlı açılıp kapatılabilir).</p>
+                  <p class="hero-ref-row">${heroRef("koruyucu")} ${heroRef("illuzyonist")} ${heroRef("dilekci")} ${heroRef("istifci")} ${heroRef("doktor")}</p>
+                </article>
+              </div>
+            </div>
+          </div>
+
+          <h2 class="rules-block-title">❓ Sık Karıştırılan Durumlar</h2>
+
+          <article class="rule-card priority-card" style="--accent: #a87ffb;">
+            <h3>⚡ 1. Kartların Hasar Öncelik Sırası (Tam Zincir)</h3>
+            <p>Bir hasar olayı gerçekleştiğinde efektler masada tam olarak aşağıdaki sırayla çözülür:</p>
+            <ol class="priority-chain">
+              <li class="priority-item" style="--step-color: #ffd15c;">
+                <div class="priority-rail"><span class="priority-num">1</span><span class="priority-connector"></span></div>
+                <div class="priority-content">
+                  <span class="priority-name">${cardRef("paratoner")}</span>
+                  <span>— Yalnızca tekil hasarı üzerine çeker; açıksa <strong>+1 hasar</strong>.</span>
+                </div>
+              </li>
+              <li class="priority-item" style="--step-color: #ff9f43;">
+                <div class="priority-rail"><span class="priority-num">2</span><span class="priority-connector"></span></div>
+                <div class="priority-content">
+                  <span class="priority-name">${cardRef("tuzak")}</span>
+                  <span>— Yalnızca tekil hasarı saldıran kişiye geri yansıtır; açıksa sahibine <strong>+1 can</strong>.</span>
+                </div>
+              </li>
+              <li class="priority-item" style="--step-color: #56b4e9;">
+                <div class="priority-rail"><span class="priority-num">3</span><span class="priority-connector"></span></div>
+                <div class="priority-content">
+                  <span class="priority-name">${cardRef("kalkan_duvari")}</span>
+                  <span>— Hasarı tamamen engeller; açık <strong>2 yük</strong>, gizli <strong>1 yük</strong>.</span>
+                </div>
+              </li>
+              <li class="priority-item" style="--step-color: #74c0fc;">
+                <div class="priority-rail"><span class="priority-num">4</span><span class="priority-connector"></span></div>
+                <div class="priority-content">
+                  <span class="priority-name">${heroRef("koruyucu")}'nun Gizli Kalkanı</span>
+                  <span>— Slot işgal etmeden gelen ilk hasarı tamamen engeller.</span>
+                </div>
+              </li>
+              <li class="priority-item" style="--step-color: #b38cf7;">
+                <div class="priority-rail"><span class="priority-num">5</span><span class="priority-connector"></span></div>
+                <div class="priority-content">
+                  <span class="priority-name">${cardRef("kefil")}</span>
+                  <span>— Seçili hedefin hasarını üstlenir; açıksa <strong>+1 hasar</strong>.</span>
+                </div>
+              </li>
+              <li class="priority-item" style="--step-color: #ffa94d;">
+                <div class="priority-rail"><span class="priority-num">6</span><span class="priority-connector"></span></div>
+                <div class="priority-content">
+                  <span class="priority-name">Tek Olay Hasar Tavanı</span>
+                  <span>— Tek seferde en fazla <strong>3 hasar</strong> yenir — <strong>istisna:</strong> Açık ${cardRef("saatli_bomba")} ve Açık ${cardRef("fedai")} tavana takılmaz!</span>
+                </div>
+              </li>
+              <li class="priority-item" style="--step-color: #f783ac;">
+                <div class="priority-rail"><span class="priority-num">7</span><span class="priority-connector"></span></div>
+                <div class="priority-content">
+                  <span class="priority-name">${cardRef("fedai")}</span>
+                  <span>— Hedef bu hasarla ölecekse önüne atlar; açıksa canı kaç olursa olsun <strong>anında ölür ve kazanır!</strong></span>
+                </div>
+              </li>
+              <li class="priority-item" style="--step-color: #4fd1a5;">
+                <div class="priority-rail"><span class="priority-num">8</span><span class="priority-connector"></span></div>
+                <div class="priority-content">
+                  <span class="priority-name">${cardRef("yerine_cek")} (Tepki)</span>
+                  <span>— 5 sn anonim tepki penceresinde oynanabilir; hasarı iptal eder, hedef yerine <strong>2 kart</strong> çeker.</span>
+                </div>
+              </li>
+              <li class="priority-item highlight-final" style="--step-color: #ff6b5b;">
+                <div class="priority-rail"><span class="priority-num">9</span><span class="priority-connector"></span></div>
+                <div class="priority-content">
+                  <span class="priority-name">Can Düşüşü</span>
+                  <span>— Hiçbiri engellemezse can düşer; <strong>0 cana düşen kazanır!</strong></span>
+                </div>
+              </li>
+            </ol>
+          </article>
+
+          <div class="faq-grid">
+            <article class="rule-card faq-card span-2" style="--accent: #56b4e9;">
+              <h3>🧭 2. Hasar Önce Kime Uygulanır? (Saat Yönü Kuralı)</h3>
+              <ul class="faq-list">
+                <li>
+                  ${cardRef("toplu_hasar")}: Oynayan oyuncudan başlayarak <strong>saat yönünde</strong> (<code>Sırası olan → +1 → +2 ...</code>) uygulanır; ${cardRef("paratoner")} ve ${cardRef("tuzak")} toplu hasarda tetiklenmez ama ${cardRef("kalkan_duvari")}, ${heroRef("koruyucu")}, ${cardRef("kefil")}, ${cardRef("fedai")} ve ${cardRef("yerine_cek")} çalışır.
+                </li>
+                <li>
+                  Birden fazla ${cardRef("paratoner")} aktifse: <strong>Tur sırası olan oyuncudan başlayarak saat yönünde ilk aktif ${cardRef("paratoner")}</strong> hasarı çeker.
+                </li>
+                <li>
+                  Birden fazla ${cardRef("kefil")} veya ${cardRef("fedai")} aynı hedefi seçmişse: <strong>Hedeften başlayarak saat yönünde ilk aktif kart</strong> tetiklenir.
+                </li>
+                <li>
+                  Birden fazla oyuncu aynı anda ${cardRef("yerine_cek")} oynarsa: <strong>Tur sırası olan oyuncudan başlayarak saat yönünde ilk oyuncunun</strong> kartı harcanır; diğerinin kartı boşa gitmez.
+                </li>
+              </ul>
+            </article>
+
+            <article class="rule-card faq-card" style="--accent: #ff6b5b;">
+              <h3>💀 3. Aynı Anda Birden Fazla Kişi 0 Cana Düşerse Kim Kazanır?</h3>
+              <p>
+                ${cardRef("toplu_hasar")} veya deste yeniden karıştırma hasarıyla aynı anda 2+ oyuncu 0 cana düşerse, varsayılan kurala göre <strong>tur sırası olan oyuncudan başlayarak saat yönünde ilk gelen oyuncu</strong> ilk ölen sayılır ve eli kazanır! (Kural ayarlarından <code>K1 &gt; K2 &gt; ... &gt; K6</code> koltuk sırasına da değiştirilebilir.)
+              </p>
+            </article>
+
+            <article class="rule-card faq-card" style="--accent: #ffd15c;">
+              <h3>⏱️ 4. Hazırlık Kuralı (Arming — 1 Tur Bekleme)</h3>
+              <p>
+                Masaya yeni konulan durum kartları <strong>konulduğu turun sonunda</strong> silahlanır; yani oynandığı tur içinde hemen tetiklenmez.
+              </p>
+            </article>
+
+            <article class="rule-card faq-card" style="--accent: #4fd1a5;">
+              <h3>🔦 5. Gizli Kart ${cardRef("ac")} İle Açılırsa Güçlenir mi?</h3>
+              <p>
+                <strong>Hayır!</strong> Gizli oynanmış bir kart sonradan ${cardRef("ac")} ile açıldığında herkes tarafından görünür ama <strong>zayıf (gizli) etkisinde</strong> kalmaya devam eder. Güçlü etki yalnızca en baştan açık oynanan kartlarda geçerlidir.
+              </p>
+            </article>
+
+            <article class="rule-card faq-card" style="--accent: #a87ffb;">
+              <h3>🤫 6. ${cardRef("sustur")} ve Kendi Slotunu Kaldırma</h3>
+              <ul class="faq-list">
+                <li>
+                  ${cardRef("sustur")}, seçilen durum kartını susturan oyuncunun bir sonraki turunun başına kadar devre dışı bırakır (bomba sayacı ilerlemez, kalkan/tuzak çalışmaz).
+                </li>
+                <li>
+                  Kendi önündeki istenmeyen bir durum kartını, o turdaki <strong>Durum hakkını</strong> kullanarak çöpe atabilirsin.
+                </li>
+              </ul>
+            </article>
+          </div>
+
+          <div class="rules-cta-bar">
+            <button type="button" id="btn-go-cards" class="rules-cta-btn">🃏 Tüm Kartları &amp; Kahramanları İncele →</button>
+          </div>
         </div>
-        <div class="effect-box"><span class="effect-label">${h.kind} Yetenek</span>${h.desc}</div>
       `;
-      return el;
     }
 
-    function renderCard(c) {
-      const el = document.createElement("article");
-      el.className = "card";
-      el.style.setProperty("--accent", c.accent);
-      const artHtml = c.img
-        ? `<img src="${c.img}" alt="${c.name}" />`
-        : `<div class="new-art-ph"><span class="big-ico">${c.icon || "🐨"}</span><span class="new-art-tag">YENİ KART</span><small style="font-weight:700;opacity:0.8;">Görsel bekleniyor</small></div>`;
-      let bodyHtml = "";
-      if (c.desc) {
-        bodyHtml += `<div class="effect-box"><span class="effect-label">Etki</span>${c.desc}</div>`;
-      }
-      if (c.open) {
-        bodyHtml += `<div class="effect-box"><span class="effect-label">Açık (Güçlü)</span>${c.open}</div>`;
-      }
-      if (c.hidden) {
-        bodyHtml += `<div class="effect-box"><span class="effect-label">Gizli (Zayıf)</span>${c.hidden}</div>`;
-      }
-      el.innerHTML = `
-        <div class="card-header">
-          <span class="card-name">${c.name}</span>
-          <span class="badge">${c.type}</span>
-        </div>
-        <div class="art-wrap">${artHtml}</div>
-        <div class="card-body">
-          ${bodyHtml}
-          <div class="count-pill"><span>Destedeki Adet</span><strong>×${c.count}</strong></div>
-        </div>
-      `;
-      return el;
-    }
-
+    const headerTitle = document.getElementById("header-title");
+    const headerSubtitle = document.getElementById("header-subtitle");
+    const btnTheme = document.getElementById("btn-theme");
+    const btnLang = document.getElementById("btn-lang");
+    const pageTabsNav = document.getElementById("page-tabs-nav");
+    const btnTabRules = document.getElementById("btn-tab-rules");
+    const btnTabCards = document.getElementById("btn-tab-cards");
+    const tabRulesEl = document.getElementById("tab-rules");
+    const tabCardsEl = document.getElementById("tab-cards");
+    const titleHeroes = document.getElementById("title-heroes");
+    const titleActions = document.getElementById("title-actions");
+    const titleStatuses = document.getElementById("title-statuses");
     const heroGrid = document.getElementById("hero-grid");
-    heroes.forEach(h => heroGrid.appendChild(renderHero(h)));
     const actionGrid = document.getElementById("action-grid");
     const statusGrid = document.getElementById("status-grid");
-    cards.forEach(c => (c.group === "action" ? actionGrid : statusGrid).appendChild(renderCard(c)));
+    const hoverPreview = document.getElementById("card-hover-preview");
 
-    // Tab switching with URL hash support (#kurallar / #kartlar)
+    function syncThemeBtn() {
+      const u = UI[currentLang];
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      btnTheme.textContent = isDark ? u.themeLight : u.themeDark;
+      btnTheme.title = u.themeTitle;
+    }
+
+    function renderAll() {
+      const u = UI[currentLang];
+      document.documentElement.lang = currentLang;
+      document.title = u.docTitle;
+      headerTitle.textContent = u.headerTitle;
+      headerSubtitle.innerHTML = `${u.headerSubPrefix}<a href="/" class="header-link">${u.playLink}</a>`;
+      btnLang.textContent = u.langBtn;
+      btnLang.title = u.langTitle;
+      pageTabsNav.setAttribute("aria-label", u.tabsAria);
+      btnTabRules.textContent = u.tabRules;
+      btnTabCards.textContent = u.tabCards;
+      syncThemeBtn();
+
+      // Rules tab
+      tabRulesEl.innerHTML = buildRulesHtml(currentLang);
+
+      // Cards tab
+      titleHeroes.textContent = u.secHeroes;
+      titleActions.textContent = u.secActions;
+      titleStatuses.textContent = u.secStatuses;
+      heroGrid.innerHTML = heroes.map(h => buildHeroCardMarkup(h, currentLang)).join("");
+      actionGrid.innerHTML = cards
+        .filter(c => c.group === "action")
+        .map(c => buildCardMarkup(c, currentLang))
+        .join("");
+      statusGrid.innerHTML = cards
+        .filter(c => c.group === "status")
+        .map(c => buildCardMarkup(c, currentLang))
+        .join("");
+
+      hideHoverPreview();
+    }
+
+    // Floating Hover Preview Logic
+    let activeRefEl = null;
+
+    function positionHoverPreview(cursorX, cursorY, anchorRect) {
+      const margin = 12;
+      const gap = 16;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const pw = hoverPreview.offsetWidth || 245;
+      const ph = hoverPreview.offsetHeight || 320;
+
+      let x;
+      let y;
+      if (cursorX !== null && cursorY !== null) {
+        x = cursorX + gap;
+        if (x + pw + margin > vw) {
+          x = cursorX - pw - gap;
+        }
+        y = cursorY + gap;
+        if (y + ph + margin > vh) {
+          y = cursorY - ph - gap;
+        }
+      } else if (anchorRect) {
+        x = anchorRect.left + anchorRect.width / 2 - pw / 2;
+        y = anchorRect.bottom + 10;
+        if (y + ph + margin > vh) {
+          y = anchorRect.top - ph - 10;
+        }
+      } else {
+        x = margin;
+        y = margin;
+      }
+
+      x = Math.max(margin, Math.min(x, vw - pw - margin));
+      y = Math.max(margin, Math.min(y, vh - ph - margin));
+
+      hoverPreview.style.left = `${Math.round(x)}px`;
+      hoverPreview.style.top = `${Math.round(y)}px`;
+    }
+
+    function showHoverPreview(refEl, cursorX, cursorY) {
+      const cardId = refEl.dataset.cardId;
+      const heroId = refEl.dataset.heroId;
+      let html = "";
+      if (cardId && cardsById[cardId]) {
+        html = buildCardMarkup(cardsById[cardId], currentLang);
+      } else if (heroId && heroesById[heroId]) {
+        html = buildHeroCardMarkup(heroesById[heroId], currentLang);
+      } else {
+        return;
+      }
+      if (activeRefEl !== refEl) {
+        activeRefEl = refEl;
+        hoverPreview.innerHTML = html;
+      }
+      hoverPreview.classList.remove("hidden");
+      hoverPreview.setAttribute("aria-hidden", "false");
+      positionHoverPreview(cursorX, cursorY, refEl.getBoundingClientRect());
+    }
+
+    function hideHoverPreview() {
+      activeRefEl = null;
+      hoverPreview.classList.add("hidden");
+      hoverPreview.setAttribute("aria-hidden", "true");
+    }
+
+    tabRulesEl.addEventListener("mouseover", (e) => {
+      const ref = e.target.closest(".card-ref");
+      if (!ref || !tabRulesEl.contains(ref)) return;
+      showHoverPreview(ref, e.clientX, e.clientY);
+    });
+
+    tabRulesEl.addEventListener("mousemove", (e) => {
+      if (!activeRefEl) return;
+      const ref = e.target.closest(".card-ref");
+      if (!ref || ref !== activeRefEl) {
+        if (ref && tabRulesEl.contains(ref)) {
+          showHoverPreview(ref, e.clientX, e.clientY);
+        } else {
+          hideHoverPreview();
+        }
+        return;
+      }
+      positionHoverPreview(e.clientX, e.clientY, activeRefEl.getBoundingClientRect());
+    });
+
+    tabRulesEl.addEventListener("mouseout", (e) => {
+      if (!activeRefEl) return;
+      const related = e.relatedTarget;
+      if (related && activeRefEl.contains(related)) return;
+      const nextRef = related && related.closest ? related.closest(".card-ref") : null;
+      if (!nextRef || !tabRulesEl.contains(nextRef)) {
+        hideHoverPreview();
+      }
+    });
+
+    tabRulesEl.addEventListener("focusin", (e) => {
+      const ref = e.target.closest(".card-ref");
+      if (!ref || !tabRulesEl.contains(ref)) return;
+      showHoverPreview(ref, null, null);
+    });
+
+    tabRulesEl.addEventListener("focusout", (e) => {
+      if (!activeRefEl) return;
+      const related = e.relatedTarget;
+      if (related && related.closest && related.closest(".card-ref")) return;
+      hideHoverPreview();
+    });
+
+    tabRulesEl.addEventListener("click", (e) => {
+      if (e.target.closest("#btn-go-cards")) {
+        activateTab("cards", true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+
+    window.addEventListener("scroll", hideHoverPreview, { passive: true });
+    window.addEventListener("blur", hideHoverPreview);
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") hideHoverPreview();
+    });
+
+    // Tab switching with URL hash support (#kurallar / #kartlar / #rules / #cards)
     const tabButtons = document.querySelectorAll(".page-tab-btn");
     const tabPanels = {
-      rules: document.getElementById("tab-rules"),
-      cards: document.getElementById("tab-cards")
+      rules: tabRulesEl,
+      cards: tabCardsEl
     };
 
     function activateTab(tab, updateHash = true) {
       const target = tab === "cards" ? "cards" : "rules";
+      hideHoverPreview();
       tabButtons.forEach(btn => {
         const isActive = btn.dataset.tab === target;
         btn.classList.toggle("active", isActive);
@@ -999,26 +1835,25 @@
     tabButtons.forEach(btn => {
       btn.addEventListener("click", () => activateTab(btn.dataset.tab, true));
     });
-    document.getElementById("btn-go-cards").addEventListener("click", () => {
-      activateTab("cards", true);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    });
     window.addEventListener("hashchange", syncTabFromHash);
-    syncTabFromHash();
 
     // Theme toggle
-    const btnTheme = document.getElementById("btn-theme");
-    function syncThemeBtn() {
-      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-      btnTheme.textContent = isDark ? "☀️ Açık Mod" : "🌙 Koyu Mod";
-    }
-    syncThemeBtn();
     btnTheme.onclick = () => {
       const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
       localStorage.setItem("koala-theme", next);
       syncThemeBtn();
     };
+
+    // Language toggle
+    btnLang.onclick = () => {
+      currentLang = currentLang === "tr" ? "en" : "tr";
+      localStorage.setItem(LANG_KEY, currentLang);
+      renderAll();
+    };
+
+    renderAll();
+    syncTabFromHash();
   </script>
 </body>
 </html>
