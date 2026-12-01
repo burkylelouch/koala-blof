@@ -28,6 +28,15 @@ const HERO_NAMES: Record<HeroId, string> = {
   doktor: "Doktor",
 };
 
+const ILLUSION_POOL: CardId[] = [
+  "saatli_bomba",
+  "paratoner",
+  "vadeli_cekim",
+  "kalkan_duvari",
+  "tuzak",
+  "sahte",
+];
+
 interface StatusCardState {
   id: CardId;
   strong: boolean;
@@ -40,6 +49,8 @@ interface StatusCardState {
   counter: number;
   charges: number;
   mutedBy: number | null;
+  illusionOwner?: number | null;
+  illusionPair?: CardId[] | null;
 }
 
 interface SoloGameState {
@@ -73,6 +84,7 @@ interface SoloGameState {
   heroUsedThisTurn: boolean[];
   heroBarrier: ({ placer: number } | null)[];
   pendingDiscover: PendingDiscoverView | null;
+  pendingIllusion: { seat: number; options: CardId[]; realCid: CardId } | null;
 }
 
 interface SimView {
@@ -191,11 +203,24 @@ export class SoloEngine {
       counter: 0,
       charges: cid === "kalkan_duvari" ? (strong ? 2 : 1) : 0,
       mutedBy: null,
+      illusionOwner: null,
+      illusionPair: null,
     };
   }
 
   private cloneSlot(c: StatusCardState | null): StatusCardState | null {
-    return c ? { ...c, known: new Set(c.known) } : null;
+    return c
+      ? {
+          ...c,
+          known: new Set(c.known),
+          illusionPair: c.illusionPair ? [...c.illusionPair] : null,
+        }
+      : null;
+  }
+
+  private rollIllusionPair(): [CardId, CardId] {
+    const pool = this.shuffle([...ILLUSION_POOL]);
+    return [pool[0], pool[1]];
   }
 
   private seenBy(c: StatusCardState | null, p: number): boolean {
@@ -328,6 +353,7 @@ export class SoloEngine {
       heroUsedThisTurn: Array(n).fill(false),
       heroBarrier: Array(n).fill(null),
       pendingDiscover: null,
+      pendingIllusion: null,
     };
 
     CARD_DEFS.toplu_hasar.desc = `Oynayan dahil herkes ${this.cfg.dmgToplu} hasar alır.`;
@@ -356,14 +382,57 @@ export class SoloEngine {
 
   useHeroSkill(arg?: any) {
     const G = this.G;
-    if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover || G.awaitingDiscard) return;
+    if (
+      !G ||
+      G.winner !== null ||
+      G.busy ||
+      G.heroPickPhase ||
+      G.pendingDiscover ||
+      G.pendingIllusion ||
+      G.awaitingDiscard
+    )
+      return;
     if (G.cur !== G.human) return;
     this.executeHeroSkill(G.human, arg);
   }
 
+  private placeIllusionCard(me: number, targetSeat: number, options: CardId[], realCid: CardId) {
+    const G = this.G!;
+    const card = this.makeStatusCard(realCid, false, -1, null);
+    card.illusionOwner = me;
+    card.illusionPair = [...options];
+    G.slot[targetSeat] = card;
+    if (this.cfg.arming) G.pendingArm.push(card);
+    G.playedAnyCardThisTurn = true;
+    const where = targetSeat === me ? "kendi önüne" : `${G.names[targetSeat]} önüne`;
+    this.log(`🎩 ${G.names[me]} (İllüzyonist), ${where} gizli bir illüzyon kartı koydu!`);
+    this.onVisualEvent({
+      type: "play_status",
+      seat: me,
+      ownerSeat: targetSeat,
+      cid: "sahte",
+      visible: false,
+      isOpen: false,
+    });
+    this.onVisualEvent({
+      type: "announce",
+      text: `${G.names[me]} (İllüzyonist), ${where} gizli bir illüzyon kartı koydu!`,
+      tone: "info",
+    });
+    this.emitState();
+  }
+
   private executeHeroSkill(me: number, arg?: any): boolean {
     const G = this.G;
-    if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover || G.awaitingDiscard) {
+    if (
+      !G ||
+      G.winner !== null ||
+      G.busy ||
+      G.heroPickPhase ||
+      G.pendingDiscover ||
+      G.pendingIllusion ||
+      G.awaitingDiscard
+    ) {
       return false;
     }
     if (G.cur !== me) return false;
@@ -395,31 +464,26 @@ export class SoloEngine {
     }
 
     if (hid === "illuzyonist") {
-      if (G.heroCharges[me] <= 0) return false;
-      const ownerSeat = Number(arg);
-      if (!Number.isInteger(ownerSeat) || ownerSeat < 0 || ownerSeat >= G.n) return false;
-      if (G.slot[ownerSeat] !== null) return false;
-      const c = this.makeStatusCard("sahte", false, me, null);
-      G.slot[ownerSeat] = c;
-      if (this.cfg.arming) G.pendingArm.push(c);
+      if (G.heroCharges[me] <= 0 || G.pendingIllusion) return false;
+      if (!G.slot.some((s) => s === null)) return false;
+      const options = this.rollIllusionPair();
+      const realCid = options[Math.random() < 0.5 ? 0 : 1];
       G.heroCharges[me] -= 1;
       G.heroUsedThisTurn[me] = true;
-      const where = ownerSeat === me ? "kendi önüne" : `${G.names[ownerSeat]} önüne`;
-      this.log(`🎭 ${G.names[me]} (İllüzyonist), ${where} gizli bir kart koydu!`);
-      this.onVisualEvent({
-        type: "play_status",
-        seat: me,
-        ownerSeat,
-        cid: "sahte",
-        visible: me === G.human,
-        isOpen: false,
-      });
-      this.onVisualEvent({
-        type: "announce",
-        text: `${G.names[me]} (İllüzyonist) ${where} gizli kart koydu!`,
-        tone: "info",
-      });
-      this.emitState();
+      if (me === G.human) {
+        G.pendingIllusion = { seat: me, options, realCid };
+        this.log(`🎩 ${G.names[me]} (İllüzyonist) 2 gizli olasılık çekti...`);
+        this.emitState();
+        return true;
+      }
+      const emptySlots = Array.from({ length: G.n }, (_, i) => i).filter(
+        (i) => G.slot[i] === null
+      );
+      const targetSeat =
+        Number.isInteger(Number(arg)) && emptySlots.includes(Number(arg))
+          ? Number(arg)
+          : emptySlots[Math.floor(Math.random() * emptySlots.length)];
+      this.placeIllusionCard(me, targetSeat, options, realCid);
       return true;
     }
 
@@ -503,6 +567,17 @@ export class SoloEngine {
     this.emitState();
   }
 
+  resolveIllusion(targetSeat: number) {
+    const G = this.G;
+    if (!G || !G.pendingIllusion || G.pendingIllusion.seat !== G.human) return;
+    if (G.winner !== null || G.busy) return;
+    if (!Number.isInteger(targetSeat) || targetSeat < 0 || targetSeat >= G.n) return;
+    if (G.slot[targetSeat] !== null) return;
+    const { options, realCid } = G.pendingIllusion;
+    G.pendingIllusion = null;
+    this.placeIllusionCard(G.human, targetSeat, options, realCid);
+  }
+
   private drawCards(p: number, k: number) {
     const G = this.G!;
     let drawn = 0;
@@ -583,6 +658,7 @@ export class SoloEngine {
     G.istifciBonusChecked = false;
     G.awaitingDiscard = false;
     G.pendingDiscover = null;
+    G.pendingIllusion = null;
     G.heroUsedThisTurn[me] = false;
     G.busy = true;
 
@@ -864,6 +940,7 @@ export class SoloEngine {
       G.busy ||
       G.heroPickPhase ||
       G.pendingDiscover ||
+      G.pendingIllusion ||
       G.cur !== G.human ||
       G.awaitingDiscard
     )
@@ -1149,7 +1226,8 @@ export class SoloEngine {
 
   finishTurn() {
     const G = this.G;
-    if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover) return;
+    if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover || G.pendingIllusion)
+      return;
     const me = G.cur;
 
     if (!G.istifciBonusChecked) {
@@ -1236,6 +1314,16 @@ export class SoloEngine {
       sum += w;
     }
     return W[me] / sum;
+  }
+
+  private evalExpectedCard(me: number, slotP: number, pair: CardId[]): number {
+    let total = 0;
+    for (const cid of pair) {
+      const v = this.makeView(me);
+      v.slot[slotP] = this.makeStatusCard(cid, false, -1, null);
+      total += this.evalView(v, me);
+    }
+    return total / pair.length;
   }
 
   private dryHit(v: SimView, target: number, amt: number, att: number | null, single: boolean) {
@@ -1381,10 +1469,22 @@ export class SoloEngine {
 
     if (phase === "status") {
       if (this.cfg.selfClear && G.slot[me]) {
+        const mySlot = G.slot[me]!;
+        let clearBonus = this.seenBy(mySlot, me) ? 0 : 0.01;
+        if (
+          !this.seenBy(mySlot, me) &&
+          mySlot.illusionOwner === me &&
+          mySlot.illusionPair &&
+          mySlot.illusionPair.length === 2
+        ) {
+          const emptyVal = this.evalView(this.makeView(me), me);
+          const keepVal = this.evalExpectedCard(me, me, mySlot.illusionPair);
+          clearBonus = emptyVal - keepVal;
+        }
         cands.push({
           cid: "_clear_slot",
           arg: null,
-          bonus: this.seenBy(G.slot[me], me) ? 0 : 0.01,
+          bonus: clearBonus,
         });
       }
       for (const cid of uniq) {
@@ -1516,29 +1616,44 @@ export class SoloEngine {
             didHero = this.executeHeroSkill(me, target);
           }
         }
-      } else if (hid === "illuzyonist" && G.heroCharges[me] > 0 && Math.random() < 0.55) {
-        let target = -1;
-        if (isEasy) {
-          const emptyAll = Array.from({ length: G.n }, (_, i) => i).filter(
-            (i) => G.slot[i] === null
-          );
-          if (emptyAll.length > 0) {
-            target = emptyAll[Math.floor(Math.random() * emptyAll.length)];
+      } else if (hid === "illuzyonist" && G.heroCharges[me] > 0) {
+        const emptySlots = Array.from({ length: G.n }, (_, i) => i).filter(
+          (i) => G.slot[i] === null
+        );
+        if (emptySlots.length > 0) {
+          if (isEasy) {
+            if (Math.random() < 0.55) {
+              const pair = this.rollIllusionPair();
+              const realCid = pair[Math.random() < 0.5 ? 0 : 1];
+              const targetSeat = emptySlots[Math.floor(Math.random() * emptySlots.length)];
+              G.heroCharges[me] -= 1;
+              G.heroUsedThisTurn[me] = true;
+              this.placeIllusionCard(me, targetSeat, pair, realCid);
+              didHero = true;
+            }
+          } else {
+            const pair = this.rollIllusionPair();
+            const base = this.evalView(this.makeView(me), me);
+            let bestSc = -Infinity;
+            let bestSlots: number[] = [];
+            for (const p of emptySlots) {
+              const sc = this.evalExpectedCard(me, p, pair);
+              if (sc > bestSc + 1e-6) {
+                bestSc = sc;
+                bestSlots = [p];
+              } else if (sc >= bestSc - 1e-6) {
+                bestSlots.push(p);
+              }
+            }
+            if (bestSlots.length > 0 && bestSc > base + 1e-9) {
+              const targetSeat = bestSlots[Math.floor(Math.random() * bestSlots.length)];
+              const realCid = pair[Math.random() < 0.5 ? 0 : 1];
+              G.heroCharges[me] -= 1;
+              G.heroUsedThisTurn[me] = true;
+              this.placeIllusionCard(me, targetSeat, pair, realCid);
+              didHero = true;
+            }
           }
-        } else {
-          const emptyOpps = Array.from({ length: G.n }, (_, i) => i).filter(
-            (i) => i !== me && G.slot[i] === null
-          );
-          if (emptyOpps.length > 0) {
-            const minHp = Math.min(...emptyOpps.map((p) => G.hp[p]));
-            const tied = emptyOpps.filter((p) => G.hp[p] === minHp);
-            target = tied[Math.floor(Math.random() * tied.length)];
-          } else if (G.slot[me] === null) {
-            target = me;
-          }
-        }
-        if (target >= 0) {
-          didHero = this.executeHeroSkill(me, target);
         }
       } else if (hid === "dilekci" && G.heroCharges[me] > 0 && G.hand[me].length > 0) {
         if (isEasy) {
@@ -1671,6 +1786,12 @@ export class SoloEngine {
           G.pendingDiscover && G.pendingDiscover.seat === mySeat
             ? { seat: G.pendingDiscover.seat, options: [...G.pendingDiscover.options] }
             : null,
+        pendingIllusion: G.pendingIllusion
+          ? {
+              seat: G.pendingIllusion.seat,
+              options: G.pendingIllusion.seat === mySeat ? [...G.pendingIllusion.options] : [],
+            }
+          : null,
         pendingReact: this.pendingReactInfo
           ? {
               seat: this.pendingReactInfo.seat,
@@ -1688,6 +1809,10 @@ export class SoloEngine {
           let slotView: SlotView | null = null;
           if (c && !c.spent) {
             const vis = this.seenBy(c, mySeat);
+            const illusionHints =
+              !vis && c.illusionOwner === mySeat && c.illusionPair && c.illusionPair.length === 2
+                ? [...c.illusionPair]
+                : null;
             slotView = {
               known: vis,
               visible: c.visible,
@@ -1699,6 +1824,7 @@ export class SoloEngine {
               charges: vis ? c.charges : null,
               target: vis ? c.target : null,
               targetName: vis && c.target !== null ? G.names[c.target] : null,
+              illusionHints,
             };
           }
           return {

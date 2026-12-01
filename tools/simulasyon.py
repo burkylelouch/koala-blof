@@ -45,6 +45,10 @@ HERO_TR = {
     "istifci": "İstifçi",
     "doktor": "Doktor",
 }
+ILLUSION_POOL = [
+    "saatli_bomba", "paratoner", "vadeli_cekim",
+    "kalkan_duvari", "tuzak", "sahte",
+]
 
 MAX_TURNS = 500
 HAND_LIMIT = 5
@@ -87,7 +91,7 @@ def rule_sets(heroes_mode="both"):
 class Card:
     __slots__ = (
         "id", "strong", "visible", "placer", "known", "spent", "armed",
-        "target", "counter", "charges", "muted_by",
+        "target", "counter", "charges", "muted_by", "illusion_owner", "illusion_pair",
     )
 
     def __init__(self, cid, strong, placer, target=None):
@@ -102,6 +106,8 @@ class Card:
         self.counter = 0
         self.charges = (2 if strong else 1) if cid == "kalkan_duvari" else 0
         self.muted_by = None
+        self.illusion_owner = None
+        self.illusion_pair = None
 
     def clone(self):
         c = Card.__new__(Card)
@@ -413,6 +419,17 @@ def evaluate(s, me):
     return W[me] / sum(W)
 
 
+def eval_expected_card(s, me, slot_p, pair):
+    total = 0.0
+    for cid in pair:
+        v = s.view(me)
+        c = Card(cid, False, -1, None)
+        c.armed = not s.R["arming"]
+        v.slot[slot_p] = c
+        total += evaluate(v, me)
+    return total / len(pair)
+
+
 def _action_candidates_for_card(s, me, play_cid, eff_cid, hidden_unknown, seen):
     n = s.n
     out = []
@@ -460,7 +477,11 @@ def candidates(s, me, phase):
     hand = set(s.hand[me])
     if phase == "status":
         if s.R.get("self_clear") and s.slot[me] is not None:
-            bonus = 0.01 if not s.slot[me].seen_by(me) else 0.0
+            c_me = s.slot[me]
+            if c_me.illusion_owner == me and not c_me.seen_by(me) and c_me.illusion_pair:
+                bonus = evaluate(s.view(me), me) - eval_expected_card(s, me, me, c_me.illusion_pair)
+            else:
+                bonus = 0.01 if not c_me.seen_by(me) else 0.0
             out.append(("_clear_slot", None, bonus))
         for cid in hand & STATUS_IDS:
             owners = [me] if cid in SELF_ONLY else [p for p in range(n) if s.slot[p] is None]
@@ -541,28 +562,33 @@ def bot_hero_pre_play(s, me):
     elif hid == "illuzyonist":
         if s.hero_charges[me] <= 0:
             return
-        empty_opps = [p for p in range(s.n) if p != me and s.slot[p] is None]
-        if not empty_opps:
+        empty_slots = [p for p in range(s.n) if s.slot[p] is None]
+        if not empty_slots:
             return
-        # En tehlikeli boş slotlu rakibe bedava gizli sahte koy
+        pair = s.rng.sample(ILLUSION_POOL, 2)
         base = evaluate(s.view(me), me)
-        best_p, best_sc = None, base
-        for p in empty_opps:
-            v = s.view(me)
-            c = Card("sahte", False, me, None)
+        best_sc = float("-inf")
+        best_slots = []
+        for p in empty_slots:
+            sc = eval_expected_card(s, me, p, pair)
+            if sc > best_sc + 1e-6:
+                best_sc = sc
+                best_slots = [p]
+            elif sc >= best_sc - 1e-6:
+                best_slots.append(p)
+        if best_slots and best_sc > base + 1e-9:
+            best_p = s.rng.choice(best_slots)
+            real_cid = s.rng.choice(pair)
+            c = Card(real_cid, False, -1, None)
             c.armed = not s.R["arming"]
-            v.slot[p] = c
-            sc = evaluate(v, me) + 0.005 * (s.max_hp - s.hp[p] + 0.5)
-            if sc > best_sc:
-                best_p, best_sc = p, sc
-        if best_p is not None:
-            c = Card("sahte", False, me, None)
-            c.armed = not s.R["arming"]
+            c.illusion_owner = me
+            c.illusion_pair = tuple(pair)
             s.slot[best_p] = c
             if s.R["arming"]:
                 s.pending.append(c)
             s.hero_charges[me] -= 1
             s.hero_used_turn[me] = True
+            s.played_any_card = True
 
 
 def bot_hero_post_play(s, me):

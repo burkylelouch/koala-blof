@@ -31,6 +31,7 @@ class KoalaGameApp {
   private winnerShownKey: string | null = null;
   private heroPickShownKey: string | null = null;
   private discoverShownKey: string | null = null;
+  private illusionBannerKey = "";
 
   private seatBadgeEls = new Map<number, HTMLElement>();
   private slotChipEls = new Map<number, HTMLElement>();
@@ -103,9 +104,11 @@ class KoalaGameApp {
     this.uiMode = null;
     this.heroPickShownKey = null;
     this.discoverShownKey = null;
+    this.illusionBannerKey = "";
     this.closeModal();
     $("hero-pick-backdrop").classList.remove("open");
     $("discover-backdrop").classList.remove("open");
+    $("illusion-banner").classList.add("hidden");
     this.clearSeatOverlays();
     $("last-played-dock").innerHTML = "";
     $("last-played-dock").classList.add("hidden");
@@ -342,6 +345,8 @@ class KoalaGameApp {
   private switchMode(next: "solo" | "online", resetSeries = false) {
     this.mode = next;
     this.uiMode = null;
+    this.illusionBannerKey = "";
+    $("illusion-banner").classList.add("hidden");
     this.closeModal();
     $("btn-mode-solo").classList.toggle("active", next === "solo");
     $("btn-mode-online").classList.toggle("active", next === "online");
@@ -457,6 +462,7 @@ class KoalaGameApp {
       g.awaitingDiscard ||
       g.heroPickPhase ||
       g.pendingDiscover ||
+      g.pendingIllusion ||
       g.cur !== g.mySeat
     ) {
       return false;
@@ -489,6 +495,8 @@ class KoalaGameApp {
       $("online-panel").classList.remove("hidden");
       $("bottom-dock").classList.add("hidden");
       $("prompt-wrap").classList.add("hidden");
+      $("illusion-banner").classList.add("hidden");
+      this.illusionBannerKey = "";
       $("view-landing").classList.toggle("hidden", st.phase !== "landing");
       $("view-lobby").classList.toggle("hidden", st.phase !== "lobby");
       if (st.phase === "lobby") this.renderLobby();
@@ -542,6 +550,61 @@ class KoalaGameApp {
     const totalRounds = g.totalRounds || st.cfg.totalRounds || 10;
     const matchRound = g.matchRound || 1;
     $("round-num").textContent = `${matchRound}/${totalRounds}`;
+
+    // Non-blocking Floating Illusionist Banner & forced slot-pick uiMode
+    const illusionBanner = $("illusion-banner");
+    if (
+      g.winner === null &&
+      g.pendingIllusion &&
+      g.pendingIllusion.seat === me &&
+      g.pendingIllusion.options.length === 2
+    ) {
+      const opts = g.pendingIllusion.options;
+      const valid = g.seats.filter((s) => s.slot === null).map((s) => s.seat);
+      this.uiMode = { type: "hero_illusion_slot", options: opts, valid };
+      const bannerKey = `${getLang()}_${g.turns}_${opts.join(",")}`;
+      if (this.illusionBannerKey !== bannerKey) {
+        this.illusionBannerKey = bannerKey;
+        const [c1, c2] = opts;
+        const d1 = CARD_DEFS[c1];
+        const d2 = CARD_DEFS[c2];
+        const ct1 = getCardText(c1, st.cfg);
+        const ct2 = getCardText(c2, st.cfg);
+        illusionBanner.innerHTML = `
+          <div class="illusion-banner-inner">
+            <div class="illusion-banner-head">
+              <div class="illusion-banner-title">${t("illusionBannerTitle")}</div>
+              <div class="illusion-banner-sub">${t("illusionBannerSub")}</div>
+            </div>
+            <div class="illusion-banner-cards">
+              <div class="illusion-mini-card" style="--card-accent:${d1.color}">
+                ${this.cardArtHtml(d1, "thumb")}
+                <div class="illusion-mini-body">
+                  <div class="illusion-mini-name">${d1.icon} ${ct1.name}</div>
+                  <div class="illusion-mini-desc">${ct1.hidden}</div>
+                </div>
+              </div>
+              <span class="illusion-or-pill">${t("illusionOr")}</span>
+              <div class="illusion-mini-card" style="--card-accent:${d2.color}">
+                ${this.cardArtHtml(d2, "thumb")}
+                <div class="illusion-mini-body">
+                  <div class="illusion-mini-name">${d2.icon} ${ct2.name}</div>
+                  <div class="illusion-mini-desc">${ct2.hidden}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      illusionBanner.classList.remove("hidden");
+      this.setPrompt(t("illusionBannerSub"), true);
+    } else {
+      illusionBanner.classList.add("hidden");
+      this.illusionBannerKey = "";
+      if (this.uiMode?.type === "hero_illusion_slot") {
+        this.uiMode = null;
+      }
+    }
 
     // Sync 3D table scene
     this.scene.updateGameState(g, this.uiMode);
@@ -604,10 +667,13 @@ class KoalaGameApp {
       if (s.slot) {
         const c = s.slot;
         const def = c.known && c.id ? CARD_DEFS[c.id] : null;
+        const hasIllusionHints = Boolean(
+          !c.known && c.illusionHints && c.illusionHints.length === 2
+        );
         const chip = document.createElement("div");
         chip.className =
           "slot-chip " +
-          (c.visible ? "open" : "hidden-card") +
+          (c.visible ? "open" : hasIllusionHints ? "hidden-card illusion-hint" : "hidden-card") +
           (c.muted ? " muted" : "");
         const extras: string[] = [];
         if (c.known && c.id === "saatli_bomba" && c.counter !== null) extras.push(`⏱️${c.counter}/2`);
@@ -616,21 +682,41 @@ class KoalaGameApp {
         if (c.known && c.targetName) extras.push(`🎯${c.targetName}`);
         if (!c.armed && st.cfg.arming) extras.push("⏳");
         if (c.muted) extras.push("🤫");
-        const label = def ? getCardText(c.id!, st.cfg).name : t("hiddenCard");
-        chip.innerHTML = `<span>${c.visible ? "☀️" : "🌑"} ${label}${
-          extras.length ? " " + extras.join(" ") : ""
-        }</span>`;
-        if (c.known && c.id) {
+        if (hasIllusionHints) {
+          const [h1, h2] = c.illusionHints!;
+          const d1 = CARD_DEFS[h1];
+          const d2 = CARD_DEFS[h2];
+          const iconPair = d1 && d2 ? `${d1.icon}/${d2.icon}` : t("hiddenCard");
+          chip.innerHTML = `<span>❓ ${iconPair}${
+            extras.length ? " " + extras.join(" ") : ""
+          }</span>`;
           const infoBtn = document.createElement("button");
           infoBtn.type = "button";
           infoBtn.className = "slot-chip-info";
           infoBtn.textContent = "i";
-          infoBtn.title = "Kart bilgisi";
+          infoBtn.title = t("illusionHintTitle");
           infoBtn.onclick = (e) => {
             e.stopPropagation();
-            this.showCardInfo(c.id!, c);
+            this.showIllusionHintInfo(c.illusionHints!, c);
           };
           chip.appendChild(infoBtn);
+        } else {
+          const label = def ? getCardText(c.id!, st.cfg).name : t("hiddenCard");
+          chip.innerHTML = `<span>${c.visible ? "☀️" : "🌑"} ${label}${
+            extras.length ? " " + extras.join(" ") : ""
+          }</span>`;
+          if (c.known && c.id) {
+            const infoBtn = document.createElement("button");
+            infoBtn.type = "button";
+            infoBtn.className = "slot-chip-info";
+            infoBtn.textContent = "i";
+            infoBtn.title = "Kart bilgisi";
+            infoBtn.onclick = (e) => {
+              e.stopPropagation();
+              this.showCardInfo(c.id!, c);
+            };
+            chip.appendChild(infoBtn);
+          }
         }
         overlay.appendChild(chip);
         this.slotChipEls.set(s.seat, chip);
@@ -664,6 +750,33 @@ class KoalaGameApp {
         bp.textContent = "🛡️ Gizli Kalkan";
         slotInline.appendChild(bp);
       }
+      if (
+        myS.slot &&
+        !myS.slot.known &&
+        myS.slot.illusionHints &&
+        myS.slot.illusionHints.length === 2
+      ) {
+        const mySlot = myS.slot;
+        const [h1, h2] = mySlot.illusionHints!;
+        const chip = document.createElement("span");
+        chip.className =
+          "slot-chip hidden-card illusion-hint inline-slot-chip" +
+          (mySlot.muted ? " muted" : "");
+        chip.innerHTML = `<span>❓ ${getCardText(h1, st.cfg).name} / ${
+          getCardText(h2, st.cfg).name
+        }</span>`;
+        const infoBtn = document.createElement("button");
+        infoBtn.type = "button";
+        infoBtn.className = "slot-chip-info";
+        infoBtn.textContent = "i";
+        infoBtn.title = t("illusionHintTitle");
+        infoBtn.onclick = (e) => {
+          e.stopPropagation();
+          this.showIllusionHintInfo(mySlot.illusionHints!, mySlot);
+        };
+        chip.appendChild(infoBtn);
+        slotInline.appendChild(chip);
+      }
       const canClear =
         st.cfg.selfClear &&
         myS.slot !== null &&
@@ -672,6 +785,7 @@ class KoalaGameApp {
         !g.busy &&
         !g.heroPickPhase &&
         !g.pendingDiscover &&
+        !g.pendingIllusion &&
         !g.awaitingDiscard &&
         g.winner === null &&
         !this.uiMode;
@@ -708,6 +822,7 @@ class KoalaGameApp {
           !g.busy &&
           !g.heroPickPhase &&
           !g.pendingDiscover &&
+          !g.pendingIllusion &&
           !g.awaitingDiscard &&
           !g.pendingReact;
 
@@ -723,7 +838,10 @@ class KoalaGameApp {
         }
 
         const isHeroUiActive = Boolean(
-          this.uiMode && (this.uiMode.type === "hero_target" || this.uiMode.type === "hero_dilekci_card")
+          this.uiMode &&
+            (this.uiMode.type === "hero_target" ||
+              this.uiMode.type === "hero_dilekci_card" ||
+              this.uiMode.type === "hero_illusion_slot")
         );
         heroBtn.className =
           "btn-hero-skill" +
@@ -747,10 +865,16 @@ class KoalaGameApp {
       !g.busy &&
       !g.heroPickPhase &&
       !g.pendingDiscover &&
+      !g.pendingIllusion &&
       !g.awaitingDiscard &&
       g.winner === null
     );
-    $("btn-cancel").classList.toggle("hidden", !this.uiMode || this.uiMode.type === "discard");
+    $("btn-cancel").classList.toggle(
+      "hidden",
+      !this.uiMode ||
+        this.uiMode.type === "discard" ||
+        this.uiMode.type === "hero_illusion_slot"
+    );
 
     const isHost = st.mode === "solo" || st.myId === st.hostId;
     const nextRoundBtn = $("btn-next-round");
@@ -778,6 +902,8 @@ class KoalaGameApp {
             : isEn ? "⏳ Wisher is choosing a card..." : "⏳ Dilekçi desteden kart seçiyor...",
           true
         );
+      } else if (g.pendingIllusion) {
+        this.setPrompt(t("illusionWaiting"), true);
       } else if (g.pendingReact) {
         this.setPrompt(
           g.pendingReact.forMe
@@ -1080,7 +1206,13 @@ class KoalaGameApp {
           this.uiMode = null;
           this.closeModal();
           const limit = curG.myHandLimit || HAND_LIMIT;
-          if (curG.awaitingDiscard && curG.myHand.length > limit) {
+          if (curG.pendingIllusion && curG.pendingIllusion.seat === curG.mySeat) {
+            const empty = curG.seats.filter((s) => s.slot === null).map((s) => s.seat);
+            if (empty.length > 0) {
+              const pick = empty[Math.floor(Math.random() * empty.length)];
+              void this.sendResolveIllusion(pick);
+            }
+          } else if (curG.awaitingDiscard && curG.myHand.length > limit) {
             if (this.mode === "solo") this.solo.discardCard(curG.myHand.length - 1);
             else void this.online.discardCard(curG.myHand.length - 1).catch(() => {});
           } else {
@@ -1253,6 +1385,18 @@ class KoalaGameApp {
     }
   }
 
+  private async sendResolveIllusion(targetSeat: number) {
+    try {
+      if (this.mode === "solo") {
+        await this.solo.resolveIllusion(targetSeat);
+      } else {
+        await this.online.resolveIllusion(targetSeat);
+      }
+    } catch (e: any) {
+      alert(e.message || "İllüzyon yerleştirilemedi.");
+    }
+  }
+
   private onHeroSkillClick(heroId: HeroId) {
     const g = this.state?.game;
     const h = HERO_DEFS[heroId];
@@ -1277,11 +1421,9 @@ class KoalaGameApp {
     }
 
     if (heroId === "illuzyonist") {
-      const valid = g.seats.filter((s) => s.slot === null).map((s) => s.seat);
-      if (valid.length === 0) return;
-      this.uiMode = { type: "hero_target", heroId: "illuzyonist", valid };
-      this.setPrompt("🎩 Gizli Sahte kart koyacağın boş slotlu oyuncuyu seç:", true);
-      this.renderGame();
+      if (!g.seats.some((s) => s.slot === null)) return;
+      this.uiMode = null;
+      void this.sendUseHeroSkill(null);
       return;
     }
 
@@ -1429,6 +1571,13 @@ class KoalaGameApp {
 
   private onSeatClick(seatIdx: number) {
     if (!this.uiMode || !this.state?.game) return;
+    if (this.uiMode.type === "hero_illusion_slot" && this.uiMode.valid.includes(seatIdx)) {
+      this.uiMode = null;
+      this.illusionBannerKey = "";
+      $("illusion-banner").classList.add("hidden");
+      void this.sendResolveIllusion(seatIdx);
+      return;
+    }
     if (this.uiMode.type === "hero_target" && this.uiMode.valid.includes(seatIdx)) {
       this.uiMode = null;
       void this.sendUseHeroSkill(seatIdx);
@@ -1500,6 +1649,53 @@ class KoalaGameApp {
       $("info-placement").textContent = d.isReaction ? t("reactionPlace") : t("actionPlace");
       $("info-content").innerHTML = `<div class="info-box"><b>${t("effectLabel")}</b>${ct.desc}</div>`;
     }
+    $("info-backdrop").classList.add("open");
+  }
+
+  private showIllusionHintInfo(hints: CardId[], slotView: SlotView) {
+    const isEn = getLang() === "en";
+    $("info-media").innerHTML = `
+      <div class="card-placeholder info-placeholder" style="--ph-color:#b38cf7" aria-label="${t("illusionHintTitle")}">
+        <span class="card-placeholder-icon">🎩</span>
+        <span class="card-placeholder-tag">50 / 50</span>
+      </div>
+    `;
+    $("info-title").textContent = t("illusionHintTitle");
+    const badgePills = hints
+      .map((cid) => {
+        const d = CARD_DEFS[cid];
+        const ct = getCardText(cid, this.state?.cfg);
+        return d
+          ? `<span class="soft-pill" style="background:${d.color};color:#1e2520">${d.icon} ${ct.name}</span>`
+          : "";
+      })
+      .join("");
+    $("info-badges").innerHTML = badgePills;
+    $("info-placement").textContent = t("illusionHintDesc");
+
+    const optionsHtml = hints
+      .map((cid) => {
+        const d = CARD_DEFS[cid];
+        if (!d) return "";
+        const ct = getCardText(cid, this.state?.cfg);
+        return `
+          <div class="info-box illusion-option-box" style="--card-accent:${d.color}">
+            ${this.cardArtHtml(d, "thumb")}
+            <div class="illusion-option-body">
+              <b>${d.icon} ${ct.name}</b>
+              <div>${ct.hidden}</div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    const durum = isEn ? "Hidden (Weak)" : "Gizli (Zayıf)";
+    const statusHtml = `<div class="info-box highlight"><b>${t("currentStatus")}</b>${durum}${
+      slotView.muted ? (isEn ? " • Silenced" : " • Susturuldu") : ""
+    }${!slotView.armed && this.state?.cfg.arming ? (isEn ? " • Arming" : " • Hazırlanıyor") : ""}</div>`;
+
+    $("info-content").innerHTML = optionsHtml + statusHtml;
     $("info-backdrop").classList.add("open");
   }
 

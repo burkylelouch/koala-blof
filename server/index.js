@@ -66,6 +66,7 @@ const HERO_NAMES = {
   istifci: "İstifçi",
   doktor: "Doktor",
 };
+const ILLUSION_POOL = ["saatli_bomba", "paratoner", "vadeli_cekim", "kalkan_duvari", "tuzak", "sahte"];
 
 const BOT_NAMES = ["Bambu (Bot)", "Okaliptüs (Bot)", "Pofuduk (Bot)", "Miskin (Bot)", "Uykucu (Bot)"];
 const DISCARD_ORDER = ["sahte","bak","ac","hirsiz","kaydir","kaotik_donusum","sifa","sustur","kart_cek","vadeli_cekim","tuzak","kalkan_duvari","kefil","paratoner","fedai","toplu_hasar","hasar","cifte_hasar","takas","kopyala","yok_et","yerine_cek","saatli_bomba"];
@@ -93,6 +94,11 @@ function shuffle(arr) {
   return arr;
 }
 
+function rollIllusionPair() {
+  const pool = shuffle([...ILLUSION_POOL]);
+  return [pool[0], pool[1]];
+}
+
 function makeStatusCard(cid, strong, placer, target, cfg) {
   return {
     id: cid,
@@ -106,6 +112,8 @@ function makeStatusCard(cid, strong, placer, target, cfg) {
     counter: 0,
     charges: cid === "kalkan_duvari" ? (strong ? 2 : 1) : 0,
     mutedBy: null,
+    illusionOwner: null,
+    illusionPair: null,
   };
 }
 
@@ -223,6 +231,12 @@ class Room {
       pendingDiscover: G.pendingDiscover && G.pendingDiscover.seat === mySeat
         ? { seat: G.pendingDiscover.seat, options: [...G.pendingDiscover.options] }
         : null,
+      pendingIllusion: G.pendingIllusion
+        ? {
+            seat: G.pendingIllusion.seat,
+            options: G.pendingIllusion.seat === mySeat ? [...G.pendingIllusion.options] : [],
+          }
+        : null,
       pendingReact: this.pendingReact ? {
         seat: this.pendingReact.seat,
         seatName: G.seats[this.pendingReact.seat].name,
@@ -238,6 +252,10 @@ class Room {
         let slotView = null;
         if (c && !c.spent) {
           const vis = mySeat >= 0 && seenBy(c, mySeat);
+          const illusionHints =
+            !vis && mySeat >= 0 && c.illusionOwner === mySeat && c.illusionPair && c.illusionPair.length === 2
+              ? [...c.illusionPair]
+              : null;
           slotView = {
             known: vis,
             visible: c.visible,
@@ -249,6 +267,7 @@ class Room {
             charges: vis ? c.charges : null,
             target: vis ? c.target : null,
             targetName: (vis && c.target !== null) ? G.seats[c.target].name : null,
+            illusionHints,
           };
         }
         return {
@@ -361,6 +380,7 @@ class Room {
       heroUsedThisTurn: Array(n).fill(false),
       heroBarrier: Array(n).fill(null),
       pendingDiscover: null,
+      pendingIllusion: null,
     };
 
     this.addLog(`Yeni el başladı (${n} kişi). K1: ${seats[0].name}`, "turn");
@@ -391,9 +411,22 @@ class Room {
     }
   }
 
+  placeIllusionCard(me, targetSeat, options, realCid) {
+    const G = this.G;
+    const card = makeStatusCard(realCid, false, -1, null, this.cfg);
+    card.illusionOwner = me;
+    card.illusionPair = [...options];
+    G.slot[targetSeat] = card;
+    if (this.cfg.arming) G.pendingArm.push(card);
+    G.playedAnyCardThisTurn = true;
+    const where = targetSeat === me ? "kendi önüne" : `${G.seats[targetSeat].name} önüne`;
+    this.addLog(`🎩 ${G.seats[me].name} (İllüzyonist), ${where} gizli bir illüzyon kartı koydu!`);
+    this.broadcast();
+  }
+
   useHeroSkill(me, arg) {
     const G = this.G;
-    if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover || G.awaitingDiscard || G.cur !== me) {
+    if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover || G.pendingIllusion || G.awaitingDiscard || G.cur !== me) {
       throw new Error("Şu an kahraman yeteneği kullanamazsın.");
     }
     const hid = G.heroId[me];
@@ -417,18 +450,24 @@ class Room {
 
     if (hid === "illuzyonist") {
       if (G.heroCharges[me] <= 0) throw new Error("İllüzyonist hakkın kalmadı.");
-      const ownerSeat = Number(arg);
-      if (!Number.isInteger(ownerSeat) || ownerSeat < 0 || ownerSeat >= G.n || G.slot[ownerSeat] !== null) {
-        throw new Error("Boş bir slot seçmelisin.");
-      }
-      const c = makeStatusCard("sahte", false, me, null, this.cfg);
-      G.slot[ownerSeat] = c;
-      if (this.cfg.arming) G.pendingArm.push(c);
+      if (G.pendingIllusion) throw new Error("Zaten bekleyen bir illüzyon seçimin var.");
+      if (!G.slot.some(s => s === null)) throw new Error("Masada boş slot yok.");
+      const options = rollIllusionPair();
+      const realCid = options[Math.random() < 0.5 ? 0 : 1];
       G.heroCharges[me] -= 1;
       G.heroUsedThisTurn[me] = true;
-      const where = ownerSeat === me ? "kendi önüne" : `${G.seats[ownerSeat].name} önüne`;
-      this.addLog(`🎭 ${G.seats[me].name} (İllüzyonist), ${where} gizli bir kart koydu!`);
-      this.broadcast();
+      if (!G.seats[me].isBot) {
+        G.pendingIllusion = { seat: me, options, realCid };
+        this.addLog(`🎩 ${G.seats[me].name} (İllüzyonist) 2 gizli olasılık çekti...`);
+        this.broadcast();
+        return true;
+      }
+      const emptySlots = Array.from({ length: G.n }, (_, i) => i).filter(i => G.slot[i] === null);
+      const targetSeat =
+        Number.isInteger(Number(arg)) && emptySlots.includes(Number(arg))
+          ? Number(arg)
+          : emptySlots[Math.floor(Math.random() * emptySlots.length)];
+      this.placeIllusionCard(me, targetSeat, options, realCid);
       return true;
     }
 
@@ -509,6 +548,23 @@ class Room {
     this.broadcast();
   }
 
+  resolveIllusion(me, targetSeat) {
+    const G = this.G;
+    if (!G || !G.pendingIllusion || G.pendingIllusion.seat !== me) {
+      throw new Error("Bekleyen İllüzyonist seçimin yok.");
+    }
+    if (G.winner !== null || G.busy) {
+      throw new Error("Şu an illüzyon yerleştiremezsin.");
+    }
+    if (!Number.isInteger(targetSeat) || targetSeat < 0 || targetSeat >= G.n || G.slot[targetSeat] !== null) {
+      throw new Error("Boş bir slot seçmelisin.");
+    }
+    this.touch();
+    const { options, realCid } = G.pendingIllusion;
+    G.pendingIllusion = null;
+    this.placeIllusionCard(me, targetSeat, options, realCid);
+  }
+
   drawCards(p, k) {
     const G = this.G;
     for (let i = 0; i < k; i++) {
@@ -570,6 +626,7 @@ class Room {
     G.istifciBonusChecked = false;
     G.awaitingDiscard = false;
     G.pendingDiscover = null;
+    G.pendingIllusion = null;
     G.heroUsedThisTurn[me] = false;
     G.busy = true;
 
@@ -779,7 +836,7 @@ class Room {
 
   async executePlay(me, cid, arg) {
     const G = this.G;
-    if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover || G.cur !== me || G.awaitingDiscard) {
+    if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover || G.pendingIllusion || G.cur !== me || G.awaitingDiscard) {
       throw new Error("Şu an hamle yapamazsın.");
     }
     this.touch();
@@ -932,7 +989,7 @@ class Room {
 
   endTurn(me) {
     const G = this.G;
-    if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover || G.cur !== me) {
+    if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover || G.pendingIllusion || G.cur !== me) {
       throw new Error("Sıra sende değil.");
     }
     this.touch();
@@ -995,7 +1052,9 @@ class Room {
     const G = this.G;
     return {
       n: G.n, cur: G.cur, hp: [...G.hp],
-      slot: G.slot.map(c => (c && !c.spent && seenBy(c, me)) ? { ...c, known: new Set(c.known) } : null),
+      slot: G.slot.map(c => (c && !c.spent && seenBy(c, me))
+        ? { ...c, known: new Set(c.known), illusionPair: c.illusionPair ? [...c.illusionPair] : null }
+        : null),
       heroBarrier: G.heroBarrier.map(b => Boolean(b && b.placer === me)),
     };
   }
@@ -1025,6 +1084,15 @@ class Room {
       const w = Math.exp(1.5 * c); W.push(w); sum += w;
     }
     return W[me] / sum;
+  }
+  evalExpectedCard(me, slotP, pair) {
+    let total = 0;
+    for (const cid of pair) {
+      const v = this.makeView(me);
+      v.slot[slotP] = makeStatusCard(cid, false, -1, null, this.cfg);
+      total += this.evalView(v, me);
+    }
+    return total / pair.length;
   }
   dryHit(v, target, amt, att, single) {
     const n = v.n;
@@ -1105,7 +1173,19 @@ class Room {
     const cands = [];
     if (phase === "status") {
       if (this.cfg.selfClear && G.slot[me]) {
-        cands.push({ cid: "_clear_slot", arg: null, bonus: seenBy(G.slot[me], me) ? 0 : 0.01 });
+        const mySlot = G.slot[me];
+        let clearBonus = seenBy(mySlot, me) ? 0 : 0.01;
+        if (
+          !seenBy(mySlot, me) &&
+          mySlot.illusionOwner === me &&
+          mySlot.illusionPair &&
+          mySlot.illusionPair.length === 2
+        ) {
+          const emptyVal = this.evalView(this.makeView(me), me);
+          const keepVal = this.evalExpectedCard(me, me, mySlot.illusionPair);
+          clearBonus = emptyVal - keepVal;
+        }
+        cands.push({ cid: "_clear_slot", arg: null, bonus: clearBonus });
       }
       for (const cid of uniq) {
         const d = CARD_DEFS[cid];
@@ -1220,22 +1300,43 @@ class Room {
               didHero = this.useHeroSkill(me, target);
             }
           }
-        } else if (hid === "illuzyonist" && G.heroCharges[me] > 0 && Math.random() < 0.55) {
-          let target = -1;
-          if (isEasy) {
-            const emptyAll = Array.from({ length: G.n }, (_, i) => i).filter(i => G.slot[i] === null);
-            if (emptyAll.length > 0) target = emptyAll[Math.floor(Math.random() * emptyAll.length)];
-          } else {
-            const emptyOpps = Array.from({ length: G.n }, (_, i) => i).filter(i => i !== me && G.slot[i] === null);
-            if (emptyOpps.length > 0) {
-              const minHp = Math.min(...emptyOpps.map(p => G.hp[p]));
-              const tied = emptyOpps.filter(p => G.hp[p] === minHp);
-              target = tied[Math.floor(Math.random() * tied.length)];
-            } else if (G.slot[me] === null) {
-              target = me;
+        } else if (hid === "illuzyonist" && G.heroCharges[me] > 0) {
+          const emptySlots = Array.from({ length: G.n }, (_, i) => i).filter(i => G.slot[i] === null);
+          if (emptySlots.length > 0) {
+            if (isEasy) {
+              if (Math.random() < 0.55) {
+                const pair = rollIllusionPair();
+                const realCid = pair[Math.random() < 0.5 ? 0 : 1];
+                const targetSeat = emptySlots[Math.floor(Math.random() * emptySlots.length)];
+                G.heroCharges[me] -= 1;
+                G.heroUsedThisTurn[me] = true;
+                this.placeIllusionCard(me, targetSeat, pair, realCid);
+                didHero = true;
+              }
+            } else {
+              const pair = rollIllusionPair();
+              const base = this.evalView(this.makeView(me), me);
+              let bestSc = -Infinity;
+              let bestSlots = [];
+              for (const p of emptySlots) {
+                const sc = this.evalExpectedCard(me, p, pair);
+                if (sc > bestSc + 1e-6) {
+                  bestSc = sc;
+                  bestSlots = [p];
+                } else if (sc >= bestSc - 1e-6) {
+                  bestSlots.push(p);
+                }
+              }
+              if (bestSlots.length > 0 && bestSc > base + 1e-9) {
+                const targetSeat = bestSlots[Math.floor(Math.random() * bestSlots.length)];
+                const realCid = pair[Math.random() < 0.5 ? 0 : 1];
+                G.heroCharges[me] -= 1;
+                G.heroUsedThisTurn[me] = true;
+                this.placeIllusionCard(me, targetSeat, pair, realCid);
+                didHero = true;
+              }
             }
           }
-          if (target >= 0) didHero = this.useHeroSkill(me, target);
         } else if (hid === "dilekci" && G.heroCharges[me] > 0 && G.hand[me].length > 0) {
           if (isEasy) {
             if (Math.random() < 0.6) {
@@ -1477,6 +1578,13 @@ const server = http.createServer(async (req, res) => {
         if (!room.G) return sendJson(res, 400, { error: "Oyun başlamadı." });
         const seat = room.G.seats.findIndex(s => s.id === member.id);
         room.resolveDiscover(seat, Number(body.choiceIdx));
+        return sendJson(res, 200, { ok: true, state: room.serializeFor(member) });
+      }
+
+      if (url.pathname === "/api/illusion") {
+        if (!room.G) return sendJson(res, 400, { error: "Oyun başlamadı." });
+        const seat = room.G.seats.findIndex(s => s.id === member.id);
+        room.resolveIllusion(seat, Number(body.targetSeat));
         return sendJson(res, 200, { ok: true, state: room.serializeFor(member) });
       }
 

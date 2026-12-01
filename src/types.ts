@@ -84,6 +84,7 @@ export interface SlotView {
   charges: number | null;
   target: number | null;
   targetName: string | null;
+  illusionHints?: CardId[] | null;
 }
 
 export interface SeatView {
@@ -135,6 +136,11 @@ export interface PendingDiscoverView {
   options: CardId[];
 }
 
+export interface PendingIllusionView {
+  seat: number;
+  options: CardId[];
+}
+
 export interface GameView {
   n: number;
   mySeat: number;
@@ -161,6 +167,7 @@ export interface GameView {
   heroPickPhase: boolean;
   myHeroChoices: HeroId[];
   pendingDiscover: PendingDiscoverView | null;
+  pendingIllusion: PendingIllusionView | null;
   pendingReact: PendingReactView | null;
   seats: SeatView[];
 }
@@ -184,6 +191,7 @@ export type UiMode =
   | { type: "action_target"; cid: CardId; valid: number[]; picked: number[]; copyOf?: CardId }
   | { type: "hero_target"; heroId: HeroId; valid: number[] }
   | { type: "hero_dilekci_card" }
+  | { type: "hero_illusion_slot"; options: CardId[]; valid: number[] }
   | null;
 
 export type VisualEvent =

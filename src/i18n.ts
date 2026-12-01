@@ -115,7 +115,7 @@ const EN_HEROES: Record<HeroId, HeroTranslation> = {
     name: "Illusionist",
     title: "Bluff Magician",
     limitText: "2/Round",
-    desc: "Places a free hidden Decoy (bluff) card into any empty slot without using your status play.",
+    desc: "See 2 random possibilities from the 6 targetless status cards; place the hidden card (1 of the 2 is real!) onto any empty slot for free.",
   },
   dilekci: {
     name: "Wisher",
@@ -312,6 +312,13 @@ const STRINGS = {
     playHiddenOpt: "🌑 Gizli Oyna (Zayıf / Blöf)",
     passOpt: "Pas Geç",
     passSub: "Hasar gerçekleşsin.",
+    illusionBannerTitle: "🎩 İllüzyon — 2 Olasılıktan 1'i Gerçek!",
+    illusionBannerSub: "Bu gizli kartı masadaki boş bir slota (kendin veya rakip) tıkla:",
+    illusionOr: "veya",
+    illusionWaiting: "⏳ İllüzyonist gizli kartını yerleştiriyor...",
+    illusionHintTitle: "🎩 İllüzyonist'in Gizli Kartı",
+    illusionHintDesc:
+      "Bu kapalı kart şu iki durum kartından biri (hangisinin gerçek olduğunu sen bile kesin bilmiyorsun!):",
   },
   en: {
     menu: "Menu",
@@ -439,6 +446,13 @@ const STRINGS = {
     playHiddenOpt: "🌑 Play Hidden (Weak / Bluff)",
     passOpt: "Pass",
     passSub: "Let the damage happen.",
+    illusionBannerTitle: "🎩 Illusion — 1 of These 2 Is Real!",
+    illusionBannerSub: "Click any empty slot on the table (yours or an opponent's) to place it:",
+    illusionOr: "or",
+    illusionWaiting: "⏳ Illusionist is placing a mystery card...",
+    illusionHintTitle: "🎩 Illusionist's Mystery Card",
+    illusionHintDesc:
+      "This hidden card is one of these two status cards (even you don't know for sure which one is real!):",
   },
 } as const;
 

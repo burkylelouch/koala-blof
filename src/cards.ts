@@ -349,7 +349,7 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     color: "#b38cf7",
     icon: "🎩",
     maxCharges: 2,
-    desc: "Masadaki boş bir slota durum hakkını harcamadan bedava gizli bir Sahte (blöf) kartı yerleştirir.",
+    desc: "Hedefsiz 6 durum kartından rastgele 2 olasılık görürsün; ikisinden biri gerçek olan gizli kartı durum hakkı harcamadan boş bir slota koyarsın (hangisi gerçek, sen bile bilmezsin!).",
   },
   dilekci: {
     id: "dilekci",

@@ -64,8 +64,15 @@ export class OnlineClient {
           heroPickPhase: Boolean(raw.game.heroPickPhase),
           myHeroChoices: (raw.game.myHeroChoices ?? []) as HeroId[],
           pendingDiscover: raw.game.pendingDiscover ?? null,
+          pendingIllusion: raw.game.pendingIllusion ?? null,
           seats: (raw.game.seats || []).map((s: any) => ({
             ...s,
+            slot: s.slot
+              ? {
+                  ...s.slot,
+                  illusionHints: s.slot.illusionHints ?? null,
+                }
+              : null,
             heroId: (s.heroId ?? null) as HeroId | null,
             heroCharges: Number(s.heroCharges ?? 0),
             heroUsedThisTurn: Boolean(s.heroUsedThisTurn),
@@ -336,6 +343,12 @@ export class OnlineClient {
   async resolveDiscover(choiceIdx: number) {
     if (!this.session) return;
     const res = await this.api("/api/discover", { ...this.session, choiceIdx });
+    if (res?.state) this.handleIncoming(res.state);
+  }
+
+  async resolveIllusion(targetSeat: number) {
+    if (!this.session) return;
+    const res = await this.api("/api/illusion", { ...this.session, targetSeat });
     if (res?.state) this.handleIncoming(res.state);
   }
 

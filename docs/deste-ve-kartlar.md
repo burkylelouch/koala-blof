@@ -67,7 +67,7 @@ Kahraman modu açıkken her oyuncu elde 1 kahraman seçer:
 | Kahraman | Unvan | Tür | Kullanım Limiti | Yetenek |
 |---|---|---|---|---|
 | **Koruyucu** | Kalkan Ustası | Aktif | Turda 1 | Seçtiğin oyuncunun önüne gelecek ilk hasarı engelleyen gizli bir kalkan bariyeri kurar (durum slotunu işgal etmez). |
-| **İllüzyonist** | Blöf Sihirbazı | Aktif | Elde 2 | Masadaki boş bir slota durum hakkını harcamadan bedava gizli bir Sahte (blöf) kartı yerleştirir. |
+| **İllüzyonist** | Blöf Sihirbazı | Aktif | Elde 2 | Hedefsiz 6 durum kartından (*Saatli Bomba, Paratoner, Vadeli Çekim, Kalkan Duvarı, Tuzak, Sahte*) rastgele 2 farklı olasılık görürsün; ikisinden biri gerçek olan gizli kartı durum hakkı harcamadan kendinin veya rakibin boş bir slotuna yerleştirirsin (hangisinin gerçek olduğunu sen bile kesin bilmezsin). |
 | **Dilekçi** | Kader Kaşifi | Aktif | Elde 1 | Elinden 1 kartı desteye karıştırır; destenin üstündeki 3 karta bakıp 1'ini seçerek eline alırsın. |
 | **İstifçi** | Kart Koleksiyoncusu | Pasif | Pasif | El limitin 5 yerine 6 olur. Hiç kart oynamadan pas geçtiğin turların sonunda +1 kart çekersin. |
 | **Doktor** | Ters Şifacı | Aktif | Elde 1 | Kendine +1 Can (Şifa) basma bedeliyle bu tur fazladan 1 Hamle Kartı oynayabilirsin. |
