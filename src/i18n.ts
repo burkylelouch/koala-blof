@@ -127,7 +127,7 @@ const EN_HEROES: Record<HeroId, HeroTranslation> = {
     name: "Hoarder",
     title: "Card Collector",
     limitText: "Passive",
-    desc: "Your hand limit increases from 5 to 6. Passing without playing any card draws +1 extra card.",
+    desc: "Your hand limit increases from 5 to 6. If you leave at least one play right (Status or Action) unused, draw +1 extra card at end of turn.",
   },
   doktor: {
     name: "Doctor",

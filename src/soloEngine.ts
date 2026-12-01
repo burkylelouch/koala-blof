@@ -1493,9 +1493,9 @@ export class SoloEngine {
 
     if (!G.istifciBonusChecked) {
       G.istifciBonusChecked = true;
-      if (G.heroId[me] === "istifci" && !G.playedAnyCardThisTurn && !G.usedStatus && !G.usedAction) {
+      if (G.heroId[me] === "istifci" && (!G.usedStatus || !G.usedAction)) {
         this.drawCards(me, 1);
-        this.log(`🎒 ${G.names[me]} (İstifçi) pas geçerek +1 kart çekti.`);
+        this.log(`🎒 ${G.names[me]} (İstifçi) kullanmadığı hak için +1 kart çekti.`);
         if (this.checkEnd()) return;
       }
     }

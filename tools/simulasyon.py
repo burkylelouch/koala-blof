@@ -688,12 +688,12 @@ def run_game(args):
             break
 
         # 1 Durum kartı (veya kendi slotunu kaldırma)
-        bot(g, me, "status")
+        used_status = bot(g, me, "status")
         if g.check_end():
             break
 
         # 1 Hamle kartı
-        bot(g, me, "action")
+        used_action = bot(g, me, "action")
         if g.check_end():
             break
 
@@ -702,8 +702,8 @@ def run_game(args):
         if g.check_end():
             break
 
-        # İstifçi pasifi: hiçbir durum veya hamle kartı oynamadan pas geçerse +1 kart çeker
-        if g.heroes_enabled and g.hero_id[me] == "istifci" and not g.played_any_card:
+        # İstifçi pasifi: durum veya hamle hakkından en az biri kullanılmazsa tur sonunda +1 kart çeker
+        if g.heroes_enabled and g.hero_id[me] == "istifci" and (not used_status or not used_action):
             g.draw(me, 1)
             if g.check_end():
                 break

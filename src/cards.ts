@@ -371,7 +371,7 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     color: "#6dd5b0",
     icon: "🎒",
     maxCharges: 0,
-    desc: "El limitin 5 yerine 6 olur. Hiç kart oynamadan pas geçtiğin turların sonunda +1 kart çekersin.",
+    desc: "El limitin 5 yerine 6 olur. Turunda Durum veya Hamle hakkından en az birini kullanmazsan tur sonunda +1 kart çekersin.",
   },
   doktor: {
     id: "doktor",
