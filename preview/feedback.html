@@ -1245,6 +1245,15 @@
             return { ok: false, status: 401, error: errText };
           }
 
+          if (res.status === 503) {
+            let errText = "Yönetici paneli şu an kapalı (503): Sunucuda en az 16 karakterlik FEEDBACK_ADMIN_KEY tanımlanmalı.";
+            try {
+              const body = await res.json();
+              if (body && body.error) errText = `Yönetici paneli şu an kapalı (503): ${body.error}`;
+            } catch (_) { /* ignore */ }
+            return { ok: false, status: 503, error: errText };
+          }
+
           if (!res.ok) {
             return { ok: false, status: res.status, error: `Sunucu hatası (${res.status}). Lütfen tekrar dene.` };
           }

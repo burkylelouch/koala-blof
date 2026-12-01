@@ -11,6 +11,26 @@ const crypto = require("crypto");
 
 const PORT = parseInt(process.env.PORT || "3000", 10);
 const ROOT = path.resolve(__dirname, "..");
+const DIST_DIR = path.resolve(ROOT, "dist");
+const ASSETS_CARDS_DIR = path.resolve(ROOT, "assets", "cards");
+const FEEDBACK_HTML = path.resolve(ROOT, "preview", "feedback.html");
+const RULES_HTML = path.resolve(ROOT, "preview", "kart-galerisi.html");
+
+class UserError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.name = "UserError";
+    this.status = status;
+  }
+}
+
+function stripControlChars(str, keepNewlines = false) {
+  const s = String(str || "");
+  if (keepNewlines) {
+    return s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
+  }
+  return s.replace(/[\u0000-\u001F\u007F]/g, "");
+}
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -151,7 +171,7 @@ class Room {
   touch() { this.lastActivity = Date.now(); }
 
   addMember(name, isBot) {
-    const clean = String(name || "Koala").trim().slice(0, 18) || "Koala";
+    const clean = stripControlChars(name, false).trim().slice(0, 18) || "Koala";
     const m = {
       id: "p_" + crypto.randomBytes(4).toString("hex"),
       token: isBot ? null : genToken(),
@@ -176,7 +196,7 @@ class Room {
   }
 
   addChat(sender, text) {
-    const clean = String(text || "").trim().slice(0, 140);
+    const clean = stripControlChars(text, false).trim().slice(0, 140);
     if (!clean) return;
     this.chat.unshift({ sender, text: clean, ts: Date.now() });
     if (this.chat.length > 50) this.chat.pop();
@@ -338,7 +358,7 @@ class Room {
   // === GAME ENGINE ===
   startGame() {
     if (this.members.length < 3 || this.members.length > 6) {
-      throw new Error("Oyunu başlatmak için 3–6 oyuncu (veya bot) gerekir.");
+      throw new UserError("Oyunu başlatmak için 3–6 oyuncu (veya bot) gerekir.");
     }
     clearTimeout(this.botTimer);
     this.botTimer = null;
@@ -426,10 +446,10 @@ class Room {
 
   pickHero(me, heroId) {
     const G = this.G;
-    if (!G || !G.heroPickPhase || G.winner !== null) throw new Error("Kahraman seçim aşamasında değilsin.");
-    if (me < 0 || me >= G.n) throw new Error("Geçersiz koltuk.");
-    if (G.heroId[me] !== null) throw new Error("Kahramanını zaten seçtin.");
-    if (!G.heroChoices[me].includes(heroId)) throw new Error("Geçersiz kahraman seçimi.");
+    if (!G || !G.heroPickPhase || G.winner !== null) throw new UserError("Kahraman seçim aşamasında değilsin.");
+    if (me < 0 || me >= G.n) throw new UserError("Geçersiz koltuk.");
+    if (G.heroId[me] !== null) throw new UserError("Kahramanını zaten seçtin.");
+    if (!G.heroChoices[me].includes(heroId)) throw new UserError("Geçersiz kahraman seçimi.");
     this.touch();
 
     G.heroId[me] = heroId;
@@ -461,18 +481,18 @@ class Room {
   useHeroSkill(me, arg) {
     const G = this.G;
     if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover || G.pendingIllusion || G.awaitingDiscard || G.cur !== me) {
-      throw new Error("Şu an kahraman yeteneği kullanamazsın.");
+      throw new UserError("Şu an kahraman yeteneği kullanamazsın.");
     }
     const hid = G.heroId[me];
-    if (!hid) throw new Error("Aktif kahramanın yok.");
-    if (G.heroUsedThisTurn[me]) throw new Error("Bu tur kahraman yeteneğini zaten kullandın.");
+    if (!hid) throw new UserError("Aktif kahramanın yok.");
+    if (G.heroUsedThisTurn[me]) throw new UserError("Bu tur kahraman yeteneğini zaten kullandın.");
     this.touch();
 
     if (hid === "koruyucu") {
-      if (G.heroCharges[me] <= 0) throw new Error("Koruyucu hakkın kalmadı.");
+      if (G.heroCharges[me] <= 0) throw new UserError("Koruyucu hakkın kalmadı.");
       const targetSeat = Number(arg);
       if (!Number.isInteger(targetSeat) || targetSeat < 0 || targetSeat >= G.n) {
-        throw new Error("Geçersiz hedef koltuk.");
+        throw new UserError("Geçersiz hedef koltuk.");
       }
       G.heroBarrier[targetSeat] = { placer: me };
       G.heroCharges[me] -= 1;
@@ -483,9 +503,9 @@ class Room {
     }
 
     if (hid === "illuzyonist") {
-      if (G.heroCharges[me] <= 0) throw new Error("İllüzyonist hakkın kalmadı.");
-      if (G.pendingIllusion) throw new Error("Zaten bekleyen bir illüzyon seçimin var.");
-      if (!G.slot.some(s => s === null)) throw new Error("Masada boş slot yok.");
+      if (G.heroCharges[me] <= 0) throw new UserError("İllüzyonist hakkın kalmadı.");
+      if (G.pendingIllusion) throw new UserError("Zaten bekleyen bir illüzyon seçimin var.");
+      if (!G.slot.some(s => s === null)) throw new UserError("Masada boş slot yok.");
       const options = rollIllusionPair();
       const realCid = options[Math.random() < 0.5 ? 0 : 1];
       G.heroCharges[me] -= 1;
@@ -506,10 +526,10 @@ class Room {
     }
 
     if (hid === "dilekci") {
-      if (G.heroCharges[me] <= 0) throw new Error("Dilekçi hakkın kalmadı.");
+      if (G.heroCharges[me] <= 0) throw new UserError("Dilekçi hakkın kalmadı.");
       const handIdx = Number(arg);
       if (!Number.isInteger(handIdx) || handIdx < 0 || handIdx >= G.hand[me].length) {
-        throw new Error("Elinden geçerli bir kart seç.");
+        throw new UserError("Elinden geçerli bir kart seç.");
       }
       const [returned] = G.hand[me].splice(handIdx, 1);
       G.deck.push(returned);
@@ -542,8 +562,8 @@ class Room {
     }
 
     if (hid === "doktor") {
-      if (G.heroCharges[me] <= 0) throw new Error("Doktor hakkın kalmadı.");
-      if (G.hp[me] >= this.cfg.maxHp) throw new Error("Canın zaten dolu.");
+      if (G.heroCharges[me] <= 0) throw new UserError("Doktor hakkın kalmadı.");
+      if (G.hp[me] >= this.cfg.maxHp) throw new UserError("Canın zaten dolu.");
       const before = G.hp[me];
       G.hp[me] = Math.min(this.cfg.maxHp, G.hp[me] + 1);
       if (G.usedAction) {
@@ -558,17 +578,17 @@ class Room {
       return true;
     }
 
-    throw new Error("Bu kahramanın aktif yeteneği yok.");
+    throw new UserError("Bu kahramanın aktif yeteneği yok.");
   }
 
   resolveDiscover(me, choiceIdx) {
     const G = this.G;
     if (!G || !G.pendingDiscover || G.pendingDiscover.seat !== me) {
-      throw new Error("Bekleyen Dilekçi seçimin yok.");
+      throw new UserError("Bekleyen Dilekçi seçimin yok.");
     }
     const { options } = G.pendingDiscover;
     if (!Number.isInteger(choiceIdx) || choiceIdx < 0 || choiceIdx >= options.length) {
-      throw new Error("Geçersiz seçim.");
+      throw new UserError("Geçersiz seçim.");
     }
     this.touch();
     const chosen = options[choiceIdx];
@@ -585,13 +605,13 @@ class Room {
   resolveIllusion(me, targetSeat) {
     const G = this.G;
     if (!G || !G.pendingIllusion || G.pendingIllusion.seat !== me) {
-      throw new Error("Bekleyen İllüzyonist seçimin yok.");
+      throw new UserError("Bekleyen İllüzyonist seçimin yok.");
     }
     if (G.winner !== null || G.busy) {
-      throw new Error("Şu an illüzyon yerleştiremezsin.");
+      throw new UserError("Şu an illüzyon yerleştiremezsin.");
     }
     if (!Number.isInteger(targetSeat) || targetSeat < 0 || targetSeat >= G.n || G.slot[targetSeat] !== null) {
-      throw new Error("Boş bir slot seçmelisin.");
+      throw new UserError("Boş bir slot seçmelisin.");
     }
     this.touch();
     const { options, realCid } = G.pendingIllusion;
@@ -774,11 +794,11 @@ class Room {
   }
 
   submitReact(member, rawTargets) {
-    if (!this.pendingReact || !this.G) throw new Error("Bekleyen tepki yok.");
+    if (!this.pendingReact || !this.G) throw new UserError("Bekleyen tepki yok.");
     const pr = this.pendingReact;
     const seat = this.G.seats.findIndex(s => s.id === member.id);
-    if (seat < 0 || !pr.eligibleSeats.has(seat)) throw new Error("Bu tepki sana ait değil.");
-    if (pr.responses.has(seat)) throw new Error("Tepkini zaten gönderdin.");
+    if (seat < 0 || !pr.eligibleSeats.has(seat)) throw new UserError("Bu tepki sana ait değil.");
+    if (pr.responses.has(seat)) throw new UserError("Tepkini zaten gönderdin.");
     this.touch();
 
     const maxPicks = pr.maxPicksBySeat.get(seat) || 0;
@@ -983,37 +1003,37 @@ class Room {
   validateActionArg(me, effCid, arg) {
     const G = this.G;
     if (effCid === "hasar" || effCid === "cifte_hasar") {
-      if (typeof arg !== "number" || arg < 0 || arg >= G.n || arg === me) throw new Error("Başka bir oyuncu seç.");
+      if (typeof arg !== "number" || arg < 0 || arg >= G.n || arg === me) throw new UserError("Başka bir oyuncu seç.");
     } else if (effCid === "sifa") {
-      if (typeof arg !== "number" || arg < 0 || arg >= G.n || G.hp[arg] >= this.cfg.maxHp) throw new Error("Canı eksik bir oyuncu seç.");
+      if (typeof arg !== "number" || arg < 0 || arg >= G.n || G.hp[arg] >= this.cfg.maxHp) throw new UserError("Canı eksik bir oyuncu seç.");
     } else if (effCid === "ac") {
-      if (typeof arg !== "number" || !G.slot[arg] || G.slot[arg].visible) throw new Error("Gizli bir kart seç.");
+      if (typeof arg !== "number" || !G.slot[arg] || G.slot[arg].visible) throw new UserError("Gizli bir kart seç.");
     } else if (effCid === "bak") {
-      if (typeof arg !== "number" || !G.slot[arg] || seenBy(G.slot[arg], me)) throw new Error("Bilmediğin gizli bir kart seç.");
+      if (typeof arg !== "number" || !G.slot[arg] || seenBy(G.slot[arg], me)) throw new UserError("Bilmediğin gizli bir kart seç.");
     } else if (effCid === "yok_et" || effCid === "kaotik_donusum") {
-      if (typeof arg !== "number" || arg < 0 || arg >= G.n || !G.slot[arg]) throw new Error("Dolu bir slot seç.");
+      if (typeof arg !== "number" || arg < 0 || arg >= G.n || !G.slot[arg]) throw new UserError("Dolu bir slot seç.");
     } else if (effCid === "sustur") {
-      if (typeof arg !== "number" || !G.slot[arg] || G.slot[arg].mutedBy !== null) throw new Error("Susturulmamış bir kart seç.");
+      if (typeof arg !== "number" || !G.slot[arg] || G.slot[arg].mutedBy !== null) throw new UserError("Susturulmamış bir kart seç.");
     } else if (effCid === "takas") {
       if (!Array.isArray(arg) || arg.length !== 2 || arg[0] === arg[1] || arg[0] < 0 || arg[0] >= G.n || arg[1] < 0 || arg[1] >= G.n || (!G.slot[arg[0]] && !G.slot[arg[1]])) {
-        throw new Error("En az biri dolu iki farklı oyuncu seç.");
+        throw new UserError("En az biri dolu iki farklı oyuncu seç.");
       }
     } else if (effCid === "kaydir") {
-      if (!G.slot.some(Boolean)) throw new Error("Masada kaydırılacak kart yok.");
+      if (!G.slot.some(Boolean)) throw new UserError("Masada kaydırılacak kart yok.");
     } else if (effCid === "hirsiz") {
-      if (typeof arg !== "number" || arg < 0 || arg >= G.n || arg === me || !G.hand[arg]?.length) throw new Error("Elinde kart olan bir rakip seç.");
+      if (typeof arg !== "number" || arg < 0 || arg >= G.n || arg === me || !G.hand[arg]?.length) throw new UserError("Elinde kart olan bir rakip seç.");
     }
   }
 
   async executePlay(me, cid, arg) {
     const G = this.G;
     if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover || G.pendingIllusion || G.cur !== me || G.awaitingDiscard) {
-      throw new Error("Şu an hamle yapamazsın.");
+      throw new UserError("Şu an hamle yapamazsın.");
     }
     this.touch();
 
     if (cid === "_clear_slot") {
-      if (!this.cfg.selfClear || G.usedStatus || !G.slot[me]) throw new Error("Slotunu şu an kaldıramazsın.");
+      if (!this.cfg.selfClear || G.usedStatus || !G.slot[me]) throw new UserError("Slotunu şu an kaldıramazsın.");
       const removed = G.slot[me];
       G.discard.push(removed.id);
       G.slot[me] = null;
@@ -1025,18 +1045,18 @@ class Room {
     }
 
     const def = CARD_DEFS[cid];
-    if (!def || def.isReaction) throw new Error("Geçersiz kart.");
+    if (!def || def.isReaction) throw new UserError("Geçersiz kart.");
     const cardIdx = G.hand[me].indexOf(cid);
-    if (cardIdx === -1) throw new Error("Bu kart elinde yok.");
+    if (cardIdx === -1) throw new UserError("Bu kart elinde yok.");
 
     if (def.group === "status") {
-      if (G.usedStatus) throw new Error("Bu tur durum kartı hakkını kullandın.");
+      if (G.usedStatus) throw new UserError("Bu tur durum kartı hakkını kullandın.");
       const owner = Number(arg?.owner);
       const strong = def.hiddenOnly ? false : !!arg?.strong;
       const target = def.needsTarget ? Number(arg?.target) : null;
-      if (owner < 0 || owner >= G.n || G.slot[owner] !== null) throw new Error("Hedef slot dolu.");
-      if (def.selfOnly && owner !== me) throw new Error("Bu kart sadece kendi önüne konur.");
-      if (def.needsTarget && (target < 0 || target >= G.n || target === me)) throw new Error("Geçersiz hedef.");
+      if (owner < 0 || owner >= G.n || G.slot[owner] !== null) throw new UserError("Hedef slot dolu.");
+      if (def.selfOnly && owner !== me) throw new UserError("Bu kart sadece kendi önüne konur.");
+      if (def.needsTarget && (target < 0 || target >= G.n || target === me)) throw new UserError("Geçersiz hedef.");
 
       const c = makeStatusCard(cid, strong, me, target, this.cfg);
       G.slot[owner] = c;
@@ -1052,11 +1072,11 @@ class Room {
       return;
     }
 
-    if (G.usedAction) throw new Error("Bu tur hamle kartı hakkını kullandın.");
+    if (G.usedAction) throw new UserError("Bu tur hamle kartı hakkını kullandın.");
 
     const effectiveCid = cid === "kopyala" ? G.lastActionDiscard : cid;
     if (!effectiveCid || effectiveCid === "kopyala" || effectiveCid === "yerine_cek") {
-      throw new Error("Kopyalanacak son hamle kartı yok.");
+      throw new UserError("Kopyalanacak son hamle kartı yok.");
     }
 
     // Validate action targets before consuming card
@@ -1172,7 +1192,7 @@ class Room {
   endTurn(me) {
     const G = this.G;
     if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover || G.pendingIllusion || G.cur !== me) {
-      throw new Error("Sıra sende değil.");
+      throw new UserError("Sıra sende değil.");
     }
     this.touch();
 
@@ -1216,8 +1236,8 @@ class Room {
 
   discardCard(me, index) {
     const G = this.G;
-    if (!G || !G.awaitingDiscard || G.cur !== me) throw new Error("Şu an kart atma aşamasında değilsin.");
-    if (index < 0 || index >= G.hand[me].length) throw new Error("Geçersiz kart.");
+    if (!G || !G.awaitingDiscard || G.cur !== me) throw new UserError("Şu an kart atma aşamasında değilsin.");
+    if (index < 0 || index >= G.hand[me].length) throw new UserError("Geçersiz kart.");
     const [cid] = G.hand[me].splice(index, 1);
     G.discard.push(cid);
     this.addLog(`🗑️ ${G.seats[me].name} el limitinden dolayı 1 kart attı.`);
@@ -1599,14 +1619,51 @@ class Room {
 }
 
 // === FEEDBACK STORAGE & AUTH ===
-const FEEDBACK_FILE = path.resolve(ROOT, "data", "feedbacks.json");
-const FEEDBACK_ADMIN_KEY = process.env.FEEDBACK_ADMIN_KEY || "koala2026";
+const FEEDBACK_FILE = process.env.FEEDBACK_FILE
+  ? path.resolve(process.env.FEEDBACK_FILE)
+  : path.resolve(ROOT, ".data", "feedbacks.json");
+const FEEDBACK_ADMIN_KEY = (process.env.FEEDBACK_ADMIN_KEY || "").trim();
+const FEEDBACK_ADMIN_ENABLED = FEEDBACK_ADMIN_KEY.length >= 16;
 const FEEDBACK_MAX_ITEMS = 500;
 const FEEDBACK_RATE_WINDOW_MS = 600000;
 const FEEDBACK_RATE_MAX = 5;
 const FEEDBACK_CATEGORIES = new Set(["bug", "idea", "balance", "general"]);
 const FEEDBACK_STATUSES = new Set(["new", "reviewed", "done"]);
 const feedbackRateMap = new Map();
+
+// === RATE LIMITERS & DOS CAPS ===
+const MAX_ROOMS = 500;
+const MAX_SSE_PER_TOKEN = 3;
+
+function createRateLimiter(maxHits, windowMs) {
+  const store = new Map();
+  return {
+    check(key) {
+      const now = Date.now();
+      const entry = store.get(key);
+      if (!entry || now >= entry.resetAt) {
+        store.set(key, { count: 1, resetAt: now + windowMs });
+        return true;
+      }
+      if (entry.count >= maxHits) {
+        return false;
+      }
+      entry.count += 1;
+      return true;
+    },
+    cleanup(now = Date.now()) {
+      for (const [key, entry] of store.entries()) {
+        if (now >= entry.resetAt) {
+          store.delete(key);
+        }
+      }
+    },
+  };
+}
+
+const createRoomLimiter = createRateLimiter(10, 600000);
+const joinRoomLimiter = createRateLimiter(30, 60000);
+const chatLimiter = createRateLimiter(5, 10000);
 
 function loadFeedbacks() {
   try {
@@ -1642,75 +1699,242 @@ function saveFeedbacks(items) {
 let feedbackStore = loadFeedbacks();
 
 function getClientIp(req) {
-  return String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "local")
-    .split(",")[0]
-    .trim();
+  const cfIp = Array.isArray(req.headers["cf-connecting-ip"])
+    ? req.headers["cf-connecting-ip"][0]
+    : req.headers["cf-connecting-ip"];
+  if (typeof cfIp === "string" && cfIp.trim()) {
+    return cfIp.trim();
+  }
+  const xffHeader = Array.isArray(req.headers["x-forwarded-for"])
+    ? req.headers["x-forwarded-for"].join(",")
+    : req.headers["x-forwarded-for"];
+  if (typeof xffHeader === "string" && xffHeader.trim()) {
+    const parts = xffHeader.split(",").map(s => s.trim()).filter(Boolean);
+    if (parts.length > 0) {
+      return parts[parts.length - 1];
+    }
+  }
+  return req.socket?.remoteAddress || "local";
 }
 
-function isValidAdminKey(req, url) {
+function requireAdmin(req, res) {
+  if (!FEEDBACK_ADMIN_ENABLED) {
+    sendJson(res, 503, { error: "Yönetici paneli yapılandırılmadı." });
+    return false;
+  }
   const headerVal = Array.isArray(req.headers["x-admin-key"])
     ? req.headers["x-admin-key"][0]
     : req.headers["x-admin-key"];
-  const raw = headerVal || url.searchParams.get("key") || "";
-  const candidate = String(raw).trim();
-  const expected = String(FEEDBACK_ADMIN_KEY).trim();
-  if (!candidate || !expected) return false;
+  const candidate = String(headerVal || "").trim();
+  if (!candidate) {
+    sendJson(res, 401, { error: "Geçersiz yönetici anahtarı." });
+    return false;
+  }
   const a = Buffer.from(candidate, "utf8");
-  const b = Buffer.from(expected, "utf8");
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+  const b = Buffer.from(FEEDBACK_ADMIN_KEY, "utf8");
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    sendJson(res, 401, { error: "Geçersiz yönetici anahtarı." });
+    return false;
+  }
+  return true;
 }
 
-// === HTTP HELPERS ===
+// === SECURITY HEADERS & HTTP HELPERS ===
+function extractInlineScriptHashes(htmlContent) {
+  const hashes = [];
+  const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  let match;
+  while ((match = re.exec(htmlContent)) !== null) {
+    const attrs = match[1] || "";
+    const code = match[2] || "";
+    if (/\bsrc\s*=/i.test(attrs)) continue;
+    if (!code) continue;
+    const normalized = code.replace(/\r\n?/g, "\n");
+    const digest = crypto.createHash("sha256").update(normalized, "utf8").digest("base64");
+    hashes.push(`'sha256-${digest}'`);
+  }
+  return hashes;
+}
+
+function applySecurityHeaders(extraHeaders = {}, htmlContent = null) {
+  const headers = {
+    ...extraHeaders,
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  };
+  if (htmlContent !== null) {
+    const scriptHashes = extractInlineScriptHashes(htmlContent);
+    const scriptSrc = scriptHashes.length > 0 ? `'self' ${scriptHashes.join(" ")}` : "'self'";
+    const hasGFonts = htmlContent.includes("fonts.googleapis.com");
+    const styleSrc = hasGFonts
+      ? "'self' 'unsafe-inline' https://fonts.googleapis.com"
+      : "'self' 'unsafe-inline'";
+    const fontSrc = hasGFonts
+      ? "'self' data: https://fonts.gstatic.com"
+      : "'self' data:";
+    headers["Content-Security-Policy"] =
+      `default-src 'self'; img-src 'self' data: blob:; style-src ${styleSrc}; script-src ${scriptSrc}; connect-src 'self'; font-src ${fontSrc}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`;
+  }
+  return headers;
+}
+
 function readJson(req, maxBytes = 32768) {
   return new Promise((resolve, reject) => {
-    let body = "";
-    req.on("data", chunk => { body += chunk; if (body.length > maxBytes) reject(new Error("Payload too large")); });
+    const contentLengthHeader = req.headers["content-length"];
+    if (contentLengthHeader !== undefined) {
+      const parsedLength = Number(Array.isArray(contentLengthHeader) ? contentLengthHeader[0] : contentLengthHeader);
+      if (Number.isFinite(parsedLength) && parsedLength > maxBytes) {
+        req.on("error", () => {});
+        req.pause();
+        reject(new UserError("İstek gövdesi çok büyük.", 413));
+        return;
+      }
+    }
+
+    const chunks = [];
+    let received = 0;
+    let aborted = false;
+
+    req.on("data", chunk => {
+      if (aborted) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      received += buf.length;
+      if (received > maxBytes) {
+        aborted = true;
+        chunks.length = 0;
+        req.pause();
+        reject(new UserError("İstek gövdesi çok büyük.", 413));
+        return;
+      }
+      chunks.push(buf);
+    });
+
     req.on("end", () => {
-      try { resolve(body ? JSON.parse(body) : {}); } catch (e) { reject(new Error("Geçersiz JSON")); }
+      if (aborted) return;
+      try {
+        const body = chunks.length > 0 ? Buffer.concat(chunks, received).toString("utf8") : "";
+        const parsed = body ? JSON.parse(body) : {};
+        if (!parsed || typeof parsed !== "object") {
+          reject(new UserError("Geçersiz JSON.", 400));
+          return;
+        }
+        resolve(parsed);
+      } catch (_) {
+        reject(new UserError("Geçersiz JSON.", 400));
+      }
+    });
+
+    req.on("error", () => {
+      if (aborted) return;
+      aborted = true;
+      chunks.length = 0;
+      reject(new UserError("Bağlantı hatası.", 400));
     });
   });
 }
 
 function sendJson(res, status, obj) {
-  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.writeHead(status, applySecurityHeaders({ "Content-Type": "application/json; charset=utf-8" }));
   res.end(JSON.stringify(obj));
 }
 
-function serveStatic(req, res, urlPath) {
-  const isFeedback = urlPath === "/feedback" || urlPath === "/feedback/";
-  const cleanRel =
-    urlPath === "/" || urlPath === "/online"
-      ? "index.html"
-      : isFeedback
-        ? "preview/feedback.html"
-        : urlPath.replace(/^\/+/, "");
-  const distCandidate = path.resolve(ROOT, "dist", cleanRel);
-  const rootCandidate =
-    urlPath === "/" || urlPath === "/online"
-      ? path.resolve(ROOT, "web/index.html")
-      : path.resolve(ROOT, cleanRel);
-
-  const tryRead = (full, fallback) => {
-    if (!full.startsWith(ROOT)) { res.writeHead(403); res.end("Forbidden"); return; }
-    fs.readFile(full, (err, data) => {
-      if (err) {
-        if (fallback) return tryRead(fallback, null);
-        res.writeHead(404); res.end("Not Found"); return;
-      }
-      const ext = path.extname(full).toLowerCase();
-      const headers = { "Content-Type": MIME[ext] || "application/octet-stream" };
-      if (ext === ".jpg" || ext === ".jpeg" || ext === ".png" || ext === ".svg" || ext === ".ico") {
-        headers["Cache-Control"] = "public, max-age=86400";
-      }
-      res.writeHead(200, headers);
-      res.end(data);
-    });
-  };
-  tryRead(distCandidate, rootCandidate);
+function sendText(res, status, text) {
+  res.writeHead(status, applySecurityHeaders({ "Content-Type": "text/plain; charset=utf-8" }));
+  res.end(text);
 }
 
-// Clean up idle rooms older than 6 hours and stale feedback rate limits
+function handleApiError(req, res, err) {
+  if (err instanceof UserError) {
+    if (err.status === 413) {
+      if (!res.headersSent) {
+        res.writeHead(413, applySecurityHeaders({
+          "Content-Type": "application/json; charset=utf-8",
+          "Connection": "close",
+        }));
+      }
+      res.end(JSON.stringify({ error: err.message }), () => {
+        try { req.destroy(); } catch (_) {}
+      });
+      return;
+    }
+    sendJson(res, err.status || 400, { error: err.message });
+    return;
+  }
+  console.error("Unexpected server error:", err);
+  if (!res.headersSent) {
+    sendJson(res, 500, { error: "Sunucu hatası." });
+  } else {
+    try { res.end(); } catch (_) {}
+  }
+}
+
+function serveStatic(req, res, urlPath) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(urlPath);
+  } catch (_) {
+    sendText(res, 404, "Not Found");
+    return;
+  }
+  if (decoded.includes("\0") || decoded.includes("\\")) {
+    sendText(res, 404, "Not Found");
+    return;
+  }
+  if (decoded.split("/").some(seg => seg.startsWith("."))) {
+    sendText(res, 404, "Not Found");
+    return;
+  }
+
+  let full = null;
+  if (decoded === "/" || decoded === "/online") {
+    full = path.resolve(DIST_DIR, "index.html");
+  } else if (decoded === "/feedback" || decoded === "/feedback/") {
+    full = FEEDBACK_HTML;
+  } else if (decoded === "/preview/kart-galerisi.html" || decoded === "/kurallar" || decoded === "/kurallar/") {
+    full = RULES_HTML;
+  } else if (decoded.startsWith("/assets/cards/")) {
+    const rel = decoded.slice("/assets/cards/".length);
+    const candidate = path.resolve(ASSETS_CARDS_DIR, rel);
+    if (!candidate.startsWith(ASSETS_CARDS_DIR + path.sep)) {
+      sendText(res, 404, "Not Found");
+      return;
+    }
+    full = candidate;
+  } else {
+    const rel = decoded.replace(/^\/+/, "");
+    const candidate = path.resolve(DIST_DIR, rel);
+    if (!candidate.startsWith(DIST_DIR + path.sep)) {
+      sendText(res, 404, "Not Found");
+      return;
+    }
+    full = candidate;
+  }
+
+  fs.stat(full, (statErr, st) => {
+    if (statErr || !st.isFile()) {
+      sendText(res, 404, "Not Found");
+      return;
+    }
+    fs.readFile(full, (err, data) => {
+      if (err) {
+        sendText(res, 404, "Not Found");
+        return;
+      }
+      const ext = path.extname(full).toLowerCase();
+      const extraHeaders = { "Content-Type": MIME[ext] || "application/octet-stream" };
+      if (ext === ".jpg" || ext === ".jpeg" || ext === ".png" || ext === ".svg" || ext === ".ico") {
+        extraHeaders["Cache-Control"] = "public, max-age=86400";
+      }
+      const htmlContent = ext === ".html" ? data.toString("utf8") : null;
+      res.writeHead(200, applySecurityHeaders(extraHeaders, htmlContent));
+      res.end(data);
+    });
+  });
+}
+
+// Clean up idle rooms older than 6 hours and stale rate limits
 setInterval(() => {
   const now = Date.now();
   const cutoff = now - 6 * 3600 * 1000;
@@ -1725,19 +1949,27 @@ setInterval(() => {
     if (recent.length === 0) feedbackRateMap.delete(ip);
     else feedbackRateMap.set(ip, recent);
   }
+  createRoomLimiter.cleanup(now);
+  joinRoomLimiter.cleanup(now);
+  chatLimiter.cleanup(now);
 }, 600000);
 
 // === SERVER ===
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+  let url;
+  try {
+    url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+  } catch (_) {
+    return sendJson(res, 400, { error: "Geçersiz istek URL'si." });
+  }
 
   if (req.method === "GET" && url.pathname === "/api/feedback") {
-    if (!isValidAdminKey(req, url)) return sendJson(res, 401, { error: "Geçersiz yönetici anahtarı." });
+    if (!requireAdmin(req, res)) return;
     return sendJson(res, 200, { ok: true, items: feedbackStore });
   }
 
   if (req.method === "PATCH" && url.pathname === "/api/feedback") {
-    if (!isValidAdminKey(req, url)) return sendJson(res, 401, { error: "Geçersiz yönetici anahtarı." });
+    if (!requireAdmin(req, res)) return;
     try {
       const body = await readJson(req);
       const id = typeof body.id === "string" ? body.id.trim() : "";
@@ -1751,12 +1983,12 @@ const server = http.createServer(async (req, res) => {
       saveFeedbacks(feedbackStore);
       return sendJson(res, 200, { ok: true, item });
     } catch (e) {
-      return sendJson(res, 400, { error: e.message || "Hata oluştu." });
+      return handleApiError(req, res, e);
     }
   }
 
   if (req.method === "POST" && url.pathname === "/api/feedback/import") {
-    if (!isValidAdminKey(req, url)) return sendJson(res, 401, { error: "Geçersiz yönetici anahtarı." });
+    if (!requireAdmin(req, res)) return;
     try {
       const body = await readJson(req, 512 * 1024);
       const rawList = Array.isArray(body) ? body : (Array.isArray(body.items) ? body.items : null);
@@ -1765,17 +1997,18 @@ const server = http.createServer(async (req, res) => {
       let added = 0;
       for (const raw of rawList) {
         if (!raw || typeof raw !== "object") continue;
-        const msg = typeof raw.message === "string" ? raw.message.trim() : "";
+        const msg = typeof raw.message === "string" ? stripControlChars(raw.message, true).trim() : "";
         if (msg.length < 1 || msg.length > 1000) continue;
-        const id = (typeof raw.id === "string" && raw.id.trim())
-          ? raw.id.trim().slice(0, 64)
+        const rawId = typeof raw.id === "string" ? stripControlChars(raw.id, false).trim() : "";
+        const id = rawId
+          ? rawId.slice(0, 64)
           : ("fb_" + Date.now().toString(36) + "_" + crypto.randomBytes(3).toString("hex"));
         if (byId.has(id)) continue;
         const cat = FEEDBACK_CATEGORIES.has(raw.category) ? raw.category : "general";
         const st = FEEDBACK_STATUSES.has(raw.status) ? raw.status : "new";
         const ratingNum = Number(raw.rating);
         const rating = (Number.isInteger(ratingNum) && ratingNum >= 1 && ratingNum <= 5) ? ratingNum : null;
-        const name = (typeof raw.name === "string" ? raw.name.trim().slice(0, 30) : "") || "Anonim";
+        const name = (typeof raw.name === "string" ? stripControlChars(raw.name, false).trim().slice(0, 30) : "") || "Anonim";
         const lang = raw.lang === "en" ? "en" : "tr";
         const mode = raw.mode === "online" ? "online" : "solo";
         const createdAt = (typeof raw.createdAt === "string" && !Number.isNaN(Date.parse(raw.createdAt)))
@@ -1790,12 +2023,12 @@ const server = http.createServer(async (req, res) => {
       saveFeedbacks(feedbackStore);
       return sendJson(res, 200, { ok: true, added, total: feedbackStore.length, items: feedbackStore });
     } catch (e) {
-      return sendJson(res, 400, { error: e.message || "JSON yüklenemedi." });
+      return handleApiError(req, res, e);
     }
   }
 
   if (req.method === "DELETE" && url.pathname === "/api/feedback") {
-    if (!isValidAdminKey(req, url)) return sendJson(res, 401, { error: "Geçersiz yönetici anahtarı." });
+    if (!requireAdmin(req, res)) return;
     const id = (url.searchParams.get("id") || "").trim();
     const idx = id ? feedbackStore.findIndex(f => f.id === id) : -1;
     if (idx < 0) return sendJson(res, 404, { error: "Geri bildirim bulunamadı." });
@@ -1820,19 +2053,28 @@ const server = http.createServer(async (req, res) => {
     const token = url.searchParams.get("token") || "";
     const room = rooms.get(code);
     const member = room && room.findByToken(token);
-    if (!room || !member) { res.writeHead(404); res.end("Oda veya oturum bulunamadı"); return; }
+    if (!room || !member) {
+      sendText(res, 404, "Oda veya oturum bulunamadı");
+      return;
+    }
 
-    res.writeHead(200, {
+    res.writeHead(200, applySecurityHeaders({
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
       "Connection": "keep-alive",
       "X-Accel-Buffering": "no",
-    });
+    }));
     if (typeof res.flushHeaders === "function") res.flushHeaders();
     try { res.write(": connected\n\n"); } catch (_) {}
 
     if (!room.clients.has(token)) room.clients.set(token, new Set());
-    room.clients.get(token).add(res);
+    const clientSet = room.clients.get(token);
+    while (clientSet.size >= MAX_SSE_PER_TOKEN) {
+      const oldest = clientSet.values().next().value;
+      clientSet.delete(oldest);
+      try { oldest.end(); } catch (_) {}
+    }
+    clientSet.add(res);
     member.connected = true;
     room.touch();
     room.broadcast();
@@ -1857,6 +2099,13 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJson(req);
       if (url.pathname === "/api/create") {
+        const ip = getClientIp(req);
+        if (!createRoomLimiter.check(ip)) {
+          return sendJson(res, 429, { error: "Çok sık oda oluşturdun, lütfen biraz sonra tekrar dene." });
+        }
+        if (rooms.size >= MAX_ROOMS) {
+          return sendJson(res, 503, { error: "Sunucu şu an dolu, lütfen biraz sonra tekrar dene." });
+        }
         const code = genCode();
         const room = new Room(code, body.name || "Host Koala");
         rooms.set(code, room);
@@ -1864,6 +2113,10 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { code, token: host.token, playerId: host.id, state: room.serializeFor(host) });
       }
       if (url.pathname === "/api/join") {
+        const ip = getClientIp(req);
+        if (!joinRoomLimiter.check(ip)) {
+          return sendJson(res, 429, { error: "Çok fazla katılım denemesi yaptın, lütfen biraz sonra tekrar dene." });
+        }
         const code = String(body.code || "").trim().toUpperCase();
         const room = rooms.get(code);
         if (!room) return sendJson(res, 404, { error: "Oda bulunamadı. Kodu kontrol et." });
@@ -1887,7 +2140,7 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 429, { error: "Çok sık geri bildirim gönderdin, biraz sonra tekrar dene." });
         }
 
-        const message = typeof body.message === "string" ? body.message.trim() : "";
+        const message = typeof body.message === "string" ? stripControlChars(body.message, true).trim() : "";
         if (message.length < 3 || message.length > 1000) {
           return sendJson(res, 400, { error: "Mesaj 3 ile 1000 karakter arasında olmalı." });
         }
@@ -1903,7 +2156,7 @@ const server = http.createServer(async (req, res) => {
           }
         }
 
-        const rawName = typeof body.name === "string" ? body.name.trim().slice(0, 30) : "";
+        const rawName = typeof body.name === "string" ? stripControlChars(body.name, false).trim().slice(0, 30) : "";
         const name = rawName || "Anonim";
         const lang = body.lang === "en" ? "en" : "tr";
         const mode = body.mode === "online" ? "online" : "solo";
@@ -2030,23 +2283,28 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (url.pathname === "/api/chat") {
+        if (!chatLimiter.check(member.id)) {
+          return sendJson(res, 429, { error: "Çok hızlı mesaj gönderiyorsun, biraz yavaşla." });
+        }
         room.addChat(member.name, body.text);
         return sendJson(res, 200, { ok: true, state: room.serializeFor(member) });
       }
 
       return sendJson(res, 404, { error: "Bilinmeyen endpoint." });
     } catch (e) {
-      return sendJson(res, 400, { error: e.message || "Hata oluştu." });
+      return handleApiError(req, res, e);
     }
   }
 
   if (req.method === "GET") {
     return serveStatic(req, res, url.pathname);
   }
-  res.writeHead(405);
-  res.end("Method Not Allowed");
+  sendText(res, 405, "Method Not Allowed");
 });
 
 server.listen(PORT, () => {
   console.log(`🐨 Koala Blöf Online sunucusu çalışıyor: http://localhost:${PORT}`);
+  if (!FEEDBACK_ADMIN_ENABLED) {
+    console.warn("⚠️ FEEDBACK_ADMIN_KEY tanımlı değil veya 16 karakterden kısa — yönetici geri bildirim uç noktaları devre dışı (503).");
+  }
 });

@@ -17,6 +17,24 @@ import type {
   VisualEvent,
 } from "./types";
 
+(() => {
+  const theme =
+    localStorage.getItem("koala-theme") ||
+    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.setAttribute("data-theme", theme);
+})();
+
+function escapeHtml(s: string): string {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+const ALLOWED_LOG_CLASSES = new Set(["", "turn", "hit", "win"]);
+
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
 
@@ -134,6 +152,10 @@ class KoalaGameApp {
     return getLang() === "en" && name === "Sen" ? t("youWord") : name;
   }
 
+  private escName(name: string): string {
+    return escapeHtml(this.displayName(name));
+  }
+
   private handleVisualEvent(ev: VisualEvent) {
     this.scene.triggerEvent(ev);
     if (ev.type === "hit" || ev.type === "heal") {
@@ -197,17 +219,18 @@ class KoalaGameApp {
 
   private cardArtHtml(d: CardDef, kind: "card" | "thumb" | "toast" | "info"): string {
     const ct = getCardText(d.id, this.state?.cfg);
+    const safeName = escapeHtml(ct.name);
     if (d.img) {
       if (kind === "thumb") {
-        return `<img class="played-row-thumb" src="${d.img}" alt="${ct.name}" draggable="false" />`;
+        return `<img class="played-row-thumb" src="${d.img}" alt="${safeName}" draggable="false" />`;
       }
       if (kind === "toast") {
-        return `<img class="action-toast-thumb" src="${d.img}" alt="${ct.name}" />`;
+        return `<img class="action-toast-thumb" src="${d.img}" alt="${safeName}" />`;
       }
       if (kind === "info") {
-        return `<img class="info-card-img" id="info-img" src="${d.img}" alt="${ct.name}" />`;
+        return `<img class="info-card-img" id="info-img" src="${d.img}" alt="${safeName}" />`;
       }
-      return `<img class="card-art" src="${d.img}" alt="${ct.name}" draggable="false" />`;
+      return `<img class="card-art" src="${d.img}" alt="${safeName}" draggable="false" />`;
     }
     const extraCls =
       kind === "thumb"
@@ -219,9 +242,9 @@ class KoalaGameApp {
             : "";
     const tag =
       kind === "card" || kind === "info"
-        ? `<span class="card-placeholder-tag">${t("newCardTag")}</span>`
+        ? `<span class="card-placeholder-tag">${escapeHtml(t("newCardTag"))}</span>`
         : "";
-    return `<div class="card-placeholder${extraCls}" style="--ph-color:${d.color}" aria-label="${ct.name}">
+    return `<div class="card-placeholder${extraCls}" style="--ph-color:${d.color}" aria-label="${safeName}">
       <span class="card-placeholder-icon">${d.icon}</span>
       ${tag}
     </div>`;
@@ -251,7 +274,7 @@ class KoalaGameApp {
 
     const targetHtml =
       targetSeat !== null && g.seats[targetSeat]
-        ? `<span class="played-row-target">→ ${this.displayName(g.seats[targetSeat].name)}</span>`
+        ? `<span class="played-row-target">→ ${this.escName(g.seats[targetSeat].name)}</span>`
         : "";
 
     dock.classList.remove("hidden");
@@ -273,9 +296,9 @@ class KoalaGameApp {
       <div class="played-row-info">
         <div class="played-row-top">
           <span class="actor-dot" style="background:${color}"></span>
-          <span>${this.displayName(actor.name)} ${verb}</span>
+          <span>${this.escName(actor.name)} ${escapeHtml(verb)}</span>
         </div>
-        <div class="played-row-card">${cardLabel}${targetHtml}</div>
+        <div class="played-row-card">${escapeHtml(cardLabel)}${targetHtml}</div>
       </div>
     `;
 
@@ -310,7 +333,7 @@ class KoalaGameApp {
     const toast = document.createElement("div");
     toast.className = `action-toast ${tone}`;
     const thumb = cid && CARD_DEFS[cid] ? this.cardArtHtml(CARD_DEFS[cid], "toast") : "";
-    toast.innerHTML = `${thumb}<span>${text}</span>`;
+    toast.innerHTML = `${thumb}<span>${escapeHtml(text)}</span>`;
     layer.appendChild(toast);
 
     this.toastTimer = window.setTimeout(() => {
@@ -421,15 +444,15 @@ class KoalaGameApp {
         <div class="hero-hover-head">
           <span class="hero-hover-icon">${h.icon}</span>
           <div>
-            <div class="hero-hover-name">${ht.name}</div>
-            <div class="hero-hover-sub">${ht.title}</div>
+            <div class="hero-hover-name">${escapeHtml(ht.name)}</div>
+            <div class="hero-hover-sub">${escapeHtml(ht.title)}</div>
           </div>
         </div>
         <div class="hero-hover-tags">
-          <span class="hero-hover-tag">${ht.limitText}</span>
-          <span class="hero-hover-tag owner">${this.displayName(ownerName)} • ${statusText}</span>
+          <span class="hero-hover-tag">${escapeHtml(ht.limitText)}</span>
+          <span class="hero-hover-tag owner">${this.escName(ownerName)} • ${escapeHtml(statusText)}</span>
         </div>
-        <div class="hero-hover-desc">${ht.desc}</div>
+        <div class="hero-hover-desc">${escapeHtml(ht.desc)}</div>
       </div>
     `;
     box.classList.remove("hidden");
@@ -530,11 +553,11 @@ class KoalaGameApp {
       .map(
         (m) => `
       <div class="member-row">
-        <span>${m.isBot ? "🤖" : "🐨"} ${m.name} ${m.id === st.hostId ? "👑" : ""} ${
-          m.id === st.myId ? t("youTag") : ""
+        <span>${m.isBot ? "🤖" : "🐨"} ${this.escName(m.name)} ${m.id === st.hostId ? "👑" : ""} ${
+          m.id === st.myId ? escapeHtml(t("youTag")) : ""
         }</span>
         <span style="font-size:0.75rem;color:${m.connected ? "#2a8f67" : "#d93848"}">
-          ${m.isBot ? "Bot" : m.connected ? t("connected") : t("disconnected")}
+          ${m.isBot ? "Bot" : m.connected ? escapeHtml(t("connected")) : escapeHtml(t("disconnected"))}
         </span>
       </div>`
       )
@@ -583,23 +606,23 @@ class KoalaGameApp {
         illusionBanner.innerHTML = `
           <div class="illusion-banner-inner">
             <div class="illusion-banner-head">
-              <div class="illusion-banner-title">${t("illusionBannerTitle")}</div>
-              <div class="illusion-banner-sub">${t("illusionBannerSub")}</div>
+              <div class="illusion-banner-title">${escapeHtml(t("illusionBannerTitle"))}</div>
+              <div class="illusion-banner-sub">${escapeHtml(t("illusionBannerSub"))}</div>
             </div>
             <div class="illusion-banner-cards">
               <div class="illusion-mini-card" style="--card-accent:${d1.color}">
                 ${this.cardArtHtml(d1, "thumb")}
                 <div class="illusion-mini-body">
-                  <div class="illusion-mini-name">${d1.icon} ${ct1.name}</div>
-                  <div class="illusion-mini-desc">${ct1.hidden}</div>
+                  <div class="illusion-mini-name">${d1.icon} ${escapeHtml(ct1.name)}</div>
+                  <div class="illusion-mini-desc">${escapeHtml(ct1.hidden)}</div>
                 </div>
               </div>
-              <span class="illusion-or-pill">${t("illusionOr")}</span>
+              <span class="illusion-or-pill">${escapeHtml(t("illusionOr"))}</span>
               <div class="illusion-mini-card" style="--card-accent:${d2.color}">
                 ${this.cardArtHtml(d2, "thumb")}
                 <div class="illusion-mini-body">
-                  <div class="illusion-mini-name">${d2.icon} ${ct2.name}</div>
-                  <div class="illusion-mini-desc">${ct2.hidden}</div>
+                  <div class="illusion-mini-name">${d2.icon} ${escapeHtml(ct2.name)}</div>
+                  <div class="illusion-mini-desc">${escapeHtml(ct2.hidden)}</div>
                 </div>
               </div>
             </div>
@@ -639,12 +662,12 @@ class KoalaGameApp {
         const heroPills: string[] = [];
         if (heroDef && heroText) {
           heroPills.push(
-            `<span class="seat-hero-pill" style="--hero-accent:${heroDef.color}" title="${heroText.name} — ${heroText.title}">${heroDef.icon} ${heroText.name}</span>`
+            `<span class="seat-hero-pill" style="--hero-accent:${heroDef.color}" title="${escapeHtml(heroText.name)} — ${escapeHtml(heroText.title)}">${heroDef.icon} ${escapeHtml(heroText.name)}</span>`
           );
         }
         if (s.hasHiddenBarrier) {
           heroPills.push(
-            `<span class="seat-barrier-pill">${t("hiddenBarrier")}</span>`
+            `<span class="seat-barrier-pill">${escapeHtml(t("hiddenBarrier"))}</span>`
           );
         }
         const heroRowHtml = heroPills.length
@@ -652,7 +675,7 @@ class KoalaGameApp {
           : "";
         badge.innerHTML = `
           <div class="seat-badge-head">
-            <span class="seat-badge-name">${s.isBot ? "🤖" : "🐨"} ${s.name}</span>
+            <span class="seat-badge-name">${s.isBot ? "🤖" : "🐨"} ${this.escName(s.name)}</span>
             <span class="seat-tag ${s.seat === 0 ? "k1" : ""}">K${s.seat + 1}</span>
           </div>
           <div class="seat-badge-stats">
@@ -689,7 +712,7 @@ class KoalaGameApp {
         if (c.known && c.id === "saatli_bomba" && c.counter !== null) extras.push(`⏱️${c.counter}/2`);
         if (c.known && c.id === "vadeli_cekim" && c.counter !== null) extras.push(`⏳${c.counter}/1`);
         if (c.known && c.id === "kalkan_duvari" && c.charges !== null) extras.push(`🛡️${c.charges}`);
-        if (c.known && c.targetName) extras.push(`🎯${this.displayName(c.targetName)}`);
+        if (c.known && c.targetName) extras.push(`🎯${this.escName(c.targetName)}`);
         if (!c.armed && st.cfg.arming) extras.push("⏳");
         if (c.muted) extras.push("🤫");
         if (hasIllusionHints) {
@@ -697,7 +720,7 @@ class KoalaGameApp {
           const d1 = CARD_DEFS[h1];
           const d2 = CARD_DEFS[h2];
           const iconPair = d1 && d2 ? `${d1.icon}/${d2.icon}` : t("hiddenCard");
-          chip.innerHTML = `<span>❓ ${iconPair}${
+          chip.innerHTML = `<span>❓ ${escapeHtml(iconPair)}${
             extras.length ? " " + extras.join(" ") : ""
           }</span>`;
           const infoBtn = document.createElement("button");
@@ -712,7 +735,7 @@ class KoalaGameApp {
           chip.appendChild(infoBtn);
         } else {
           const label = def ? getCardText(c.id!, st.cfg).name : t("hiddenCard");
-          chip.innerHTML = `<span>${c.visible ? "☀️" : "🌑"} ${label}${
+          chip.innerHTML = `<span>${c.visible ? "☀️" : "🌑"} ${escapeHtml(label)}${
             extras.length ? " " + extras.join(" ") : ""
           }</span>`;
           if (c.known && c.id) {
@@ -744,7 +767,7 @@ class KoalaGameApp {
     playerBar.onclick = mySel ? () => this.onSeatClick(me) : null;
 
     if (myS) {
-      $("my-name").innerHTML = `🐨 ${this.displayName(myS.name)} <span class="seat-tag ${me === 0 ? "k1" : ""}">K${
+      $("my-name").innerHTML = `🐨 ${this.escName(myS.name)} <span class="seat-tag ${me === 0 ? "k1" : ""}">K${
         me + 1
       }</span>`;
       $("my-hearts").innerHTML = `${this.heartsHTML(myS.hp)} <b>${Math.max(0, myS.hp)}/${
@@ -772,9 +795,9 @@ class KoalaGameApp {
         chip.className =
           "slot-chip hidden-card illusion-hint inline-slot-chip" +
           (mySlot.muted ? " muted" : "");
-        chip.innerHTML = `<span>❓ ${getCardText(h1, st.cfg).name} / ${
+        chip.innerHTML = `<span>❓ ${escapeHtml(getCardText(h1, st.cfg).name)} / ${escapeHtml(
           getCardText(h2, st.cfg).name
-        }</span>`;
+        )}</span>`;
         const infoBtn = document.createElement("button");
         infoBtn.type = "button";
         infoBtn.className = "slot-chip-info";
@@ -948,14 +971,17 @@ class KoalaGameApp {
     $("score-grid").innerHTML = st.members
       .map(
         (m) =>
-          `<div class="score-chip"><span>${this.displayName(m.name)}</span><span>${m.wins} 🏆</span></div>`
+          `<div class="score-chip"><span>${this.escName(m.name)}</span><span>${m.wins} 🏆</span></div>`
       )
       .join("");
     $("chat-list").innerHTML = st.chat
-      .map((c) => `<div class="log-item"><b>${c.sender}:</b> ${c.text}</div>`)
+      .map((c) => `<div class="log-item"><b>${this.escName(c.sender)}:</b> ${escapeHtml(c.text)}</div>`)
       .join("");
     $("log-list").innerHTML = g.logs
-      .map((l) => `<div class="log-item ${l.cls}">${l.msg}</div>`)
+      .map(
+        (l) =>
+          `<div class="log-item ${ALLOWED_LOG_CLASSES.has(l.cls) ? l.cls : ""}">${escapeHtml(l.msg)}</div>`
+      )
       .join("");
 
     // Hero Picker Modal (Choose 1 of 2 Heroes)
@@ -976,10 +1002,10 @@ class KoalaGameApp {
           btn.style.setProperty("--hero-accent", h.color);
           btn.innerHTML = `
             <div class="hero-choice-icon">${h.icon}</div>
-            <div class="hero-choice-name">${ht.name}</div>
-            <div class="hero-choice-title">${ht.title}</div>
-            <span class="hero-limit-badge">${ht.limitText}</span>
-            <div class="hero-choice-desc">${ht.desc}</div>
+            <div class="hero-choice-name">${escapeHtml(ht.name)}</div>
+            <div class="hero-choice-title">${escapeHtml(ht.title)}</div>
+            <span class="hero-limit-badge">${escapeHtml(ht.limitText)}</span>
+            <div class="hero-choice-desc">${escapeHtml(ht.desc)}</div>
           `;
           btn.onclick = () => {
             heroPickBackdrop.classList.remove("open");
@@ -1015,13 +1041,13 @@ class KoalaGameApp {
           btn.innerHTML = `
             <div class="card-inner">
               <div class="card-banner">
-                <span class="card-title-text">${ct.name}</span>
+                <span class="card-title-text">${escapeHtml(ct.name)}</span>
               </div>
               <div class="card-art-wrap">
                 ${this.cardArtHtml(d, "card")}
-                <span class="card-type-ribbon">${ct.ribbon}</span>
+                <span class="card-type-ribbon">${escapeHtml(ct.ribbon)}</span>
               </div>
-              <div class="card-desc">${desc || ""}</div>
+              <div class="card-desc">${escapeHtml(desc || "")}</div>
             </div>
           `;
           btn.onclick = () => {
@@ -1280,14 +1306,14 @@ class KoalaGameApp {
       card.innerHTML = `
         <div class="card-inner">
           <div class="card-banner">
-            <span class="card-title-text">${ct.name}</span>
+            <span class="card-title-text">${escapeHtml(ct.name)}</span>
           </div>
           <div class="card-art-wrap">
-            <button type="button" class="card-info-btn" title="${ct.name}">i</button>
+            <button type="button" class="card-info-btn" title="${escapeHtml(ct.name)}">i</button>
             ${this.cardArtHtml(d, "card")}
-            <span class="card-type-ribbon">${ct.ribbon}</span>
+            <span class="card-type-ribbon">${escapeHtml(ct.ribbon)}</span>
           </div>
-          <div class="card-desc">${desc || ""}</div>
+          <div class="card-desc">${escapeHtml(desc || "")}</div>
         </div>
       `;
 
@@ -1631,13 +1657,13 @@ class KoalaGameApp {
     const ct = getCardText(cid, this.state?.cfg);
     $("info-media").innerHTML = this.cardArtHtml(d, "info");
     $("info-title").textContent = ct.name;
-    $("info-badges").innerHTML = `<span class="soft-pill" style="background:${d.color};color:#1e2520">${ct.typeLabel}</span><span class="soft-pill">${t("deckCountLabel")} ×${d.count}</span>`;
+    $("info-badges").innerHTML = `<span class="soft-pill" style="background:${d.color};color:#1e2520">${escapeHtml(ct.typeLabel)}</span><span class="soft-pill">${escapeHtml(t("deckCountLabel"))} ×${d.count}</span>`;
 
     if (d.group === "status") {
       $("info-placement").textContent = d.selfOnly ? t("selfOnlyPlace") : t("anySlotPlace");
       let html = "";
-      if (!d.hiddenOnly) html += `<div class="info-box"><b>${t("openStrong")}</b>${ct.open}</div>`;
-      html += `<div class="info-box"><b>${t("hiddenWeak")}</b>${ct.hidden}</div>`;
+      if (!d.hiddenOnly) html += `<div class="info-box"><b>${escapeHtml(t("openStrong"))}</b>${escapeHtml(ct.open)}</div>`;
+      html += `<div class="info-box"><b>${escapeHtml(t("hiddenWeak"))}</b>${escapeHtml(ct.hidden)}</div>`;
       if (slotView) {
         const isEn = getLang() === "en";
         const durum = slotView.visible
@@ -1645,14 +1671,15 @@ class KoalaGameApp {
             ? isEn ? "Open (Strong)" : "Açık (Güçlü)"
             : isEn ? "Revealed (Weak)" : "Sonradan açıldı (Zayıf)"
           : isEn ? "Hidden (Weak)" : "Gizli (Zayıf)";
-        html += `<div class="info-box highlight"><b>${t("currentStatus")}</b>${durum}${
+        const targetPart = slotView.targetName ? ` • 🎯 ${this.escName(slotView.targetName)}` : "";
+        html += `<div class="info-box highlight"><b>${escapeHtml(t("currentStatus"))}</b>${durum}${targetPart}${
           slotView.muted ? (isEn ? " • Silenced" : " • Susturuldu") : ""
         }${!slotView.armed && this.state?.cfg.arming ? (isEn ? " • Arming" : " • Hazırlanıyor") : ""}</div>`;
       }
       $("info-content").innerHTML = html;
     } else {
       $("info-placement").textContent = d.isReaction ? t("reactionPlace") : t("actionPlace");
-      $("info-content").innerHTML = `<div class="info-box"><b>${t("effectLabel")}</b>${ct.desc}</div>`;
+      $("info-content").innerHTML = `<div class="info-box"><b>${escapeHtml(t("effectLabel"))}</b>${escapeHtml(ct.desc)}</div>`;
     }
     $("info-backdrop").classList.add("open");
   }
@@ -1660,7 +1687,7 @@ class KoalaGameApp {
   private showIllusionHintInfo(hints: CardId[], slotView: SlotView) {
     const isEn = getLang() === "en";
     $("info-media").innerHTML = `
-      <div class="card-placeholder info-placeholder" style="--ph-color:#b38cf7" aria-label="${t("illusionHintTitle")}">
+      <div class="card-placeholder info-placeholder" style="--ph-color:#b38cf7" aria-label="${escapeHtml(t("illusionHintTitle"))}">
         <span class="card-placeholder-icon">🎩</span>
         <span class="card-placeholder-tag">50 / 50</span>
       </div>
@@ -1671,7 +1698,7 @@ class KoalaGameApp {
         const d = CARD_DEFS[cid];
         const ct = getCardText(cid, this.state?.cfg);
         return d
-          ? `<span class="soft-pill" style="background:${d.color};color:#1e2520">${d.icon} ${ct.name}</span>`
+          ? `<span class="soft-pill" style="background:${d.color};color:#1e2520">${d.icon} ${escapeHtml(ct.name)}</span>`
           : "";
       })
       .join("");
@@ -1687,8 +1714,8 @@ class KoalaGameApp {
           <div class="info-box illusion-option-box" style="--card-accent:${d.color}">
             ${this.cardArtHtml(d, "thumb")}
             <div class="illusion-option-body">
-              <b>${d.icon} ${ct.name}</b>
-              <div>${ct.hidden}</div>
+              <b>${d.icon} ${escapeHtml(ct.name)}</b>
+              <div>${escapeHtml(ct.hidden)}</div>
             </div>
           </div>
         `;
@@ -1696,7 +1723,8 @@ class KoalaGameApp {
       .join("");
 
     const durum = isEn ? "Hidden (Weak)" : "Gizli (Zayıf)";
-    const statusHtml = `<div class="info-box highlight"><b>${t("currentStatus")}</b>${durum}${
+    const targetPart = slotView.targetName ? ` • 🎯 ${this.escName(slotView.targetName)}` : "";
+    const statusHtml = `<div class="info-box highlight"><b>${escapeHtml(t("currentStatus"))}</b>${durum}${targetPart}${
       slotView.muted ? (isEn ? " • Silenced" : " • Susturuldu") : ""
     }${!slotView.armed && this.state?.cfg.arming ? (isEn ? " • Arming" : " • Hazırlanıyor") : ""}</div>`;
 
@@ -1745,7 +1773,7 @@ class KoalaGameApp {
     ag.innerHTML = "";
 
     const renderHeader = (titleText: string) => {
-      titleEl.innerHTML = `<div class="react-header-row"><span>${titleText}</span><span class="react-countdown${
+      titleEl.innerHTML = `<div class="react-header-row"><span>${escapeHtml(titleText)}</span><span class="react-countdown${
         initSec <= 2 ? " urgent" : ""
       }" id="react-countdown">⏱ ${initSec}s</span></div>`;
     };
@@ -1840,17 +1868,14 @@ class KoalaGameApp {
         row.innerHTML = `
           <span class="react-target-left">
             <span class="react-check">☐</span>
-            <span class="react-target-name"></span>
+            <span class="react-target-name">${this.escName(target.victimName)}</span>
             <span class="react-target-hp">❤️ ${target.victimHp}</span>
           </span>
           <span class="react-target-pills">
             <span class="react-dmg-pill">-${target.amt} 💥</span>
-            ${lethal ? `<span class="react-lethal-pill">${t("reactLethalTag")}</span>` : ""}
+            ${lethal ? `<span class="react-lethal-pill">${escapeHtml(t("reactLethalTag"))}</span>` : ""}
           </span>
         `;
-        (row.querySelector(".react-target-name") as HTMLElement).textContent = this.displayName(
-          target.victimName
-        );
         const checkEl = row.querySelector(".react-check") as HTMLElement;
         row.onclick = () => {
           if (selected.has(target.hitIdx)) {
@@ -1892,7 +1917,7 @@ class KoalaGameApp {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "opt-btn";
-      b.innerHTML = `<span>${o.label}</span>${o.sub ? `<small>${o.sub}</small>` : ""}`;
+      b.innerHTML = `<span>${escapeHtml(o.label)}</span>${o.sub ? `<small>${escapeHtml(o.sub)}</small>` : ""}`;
       b.onclick = o.onClick;
       og.appendChild(b);
     });

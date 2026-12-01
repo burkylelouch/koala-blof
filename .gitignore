@@ -22,4 +22,5 @@ Thumbs.db
 .idea/
 
 # Runtime user feedbacks (persisted locally on server)
+.data/
 data/feedbacks.json
