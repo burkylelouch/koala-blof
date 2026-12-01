@@ -82,6 +82,7 @@
           <a href="/preview/kart-galerisi.html" target="_blank" style="text-decoration: none; display: contents">
             <button type="button" id="btn-gallery">📖 Kurallar</button>
           </a>
+          <button type="button" id="btn-feedback">💬 Geri Bildirim</button>
         </div>
       </div>
 
@@ -183,6 +184,7 @@
           <a href="/preview/kart-galerisi.html" target="_blank" style="text-decoration: none">
             <button type="button" id="btn-home-gallery" class="btn-soft">📖 Kurallar</button>
           </a>
+          <button type="button" id="btn-home-feedback" class="btn-soft">💬 Geri Bildirim</button>
         </div>
       </div>
     </section>
@@ -480,6 +482,59 @@
         <div class="modal-actions">
           <button type="button" id="btn-settings-close">Kapat</button>
           <button type="button" class="btn-primary" id="btn-settings-apply">Kaydet & Uygula</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- In-Game Feedback Modal -->
+    <div class="modal-backdrop" id="feedback-backdrop">
+      <div class="modal fb-modal">
+        <h2 id="fb-title">💬 Geri Bildirim Gönder</h2>
+        <p id="fb-sub">Hata, kart dengesi veya yeni fikirlerini bizimle paylaş!</p>
+
+        <div class="fb-field">
+          <label for="fb-category" id="lbl-fb-category">Kategori</label>
+          <select id="fb-category">
+            <option value="idea">💡 Öneri / Fikir</option>
+            <option value="bug">🐛 Hata / Bug</option>
+            <option value="balance">⚖️ Denge / Kart</option>
+            <option value="general">❤️ Genel Yorum</option>
+          </select>
+        </div>
+
+        <div class="fb-field">
+          <label id="lbl-fb-rating">Puan (isteğe bağlı)</label>
+          <div class="fb-stars" id="fb-stars" role="group" aria-labelledby="lbl-fb-rating">
+            <button type="button" class="fb-star" data-star="1" aria-label="1" aria-pressed="false">★</button>
+            <button type="button" class="fb-star" data-star="2" aria-label="2" aria-pressed="false">★</button>
+            <button type="button" class="fb-star" data-star="3" aria-label="3" aria-pressed="false">★</button>
+            <button type="button" class="fb-star" data-star="4" aria-label="4" aria-pressed="false">★</button>
+            <button type="button" class="fb-star" data-star="5" aria-label="5" aria-pressed="false">★</button>
+          </div>
+        </div>
+
+        <div class="fb-field">
+          <label for="fb-name" id="lbl-fb-name">Adın / Takma adın (isteğe bağlı)</label>
+          <input id="fb-name" type="text" maxlength="30" placeholder="Ör. Burak (boş bırakılabilir)" />
+        </div>
+
+        <div class="fb-field">
+          <label for="fb-message" id="lbl-fb-message">Mesajın</label>
+          <textarea
+            id="fb-message"
+            class="fb-textarea"
+            rows="4"
+            maxlength="1000"
+            required
+            placeholder="Düşüncelerini buraya yaz..."
+          ></textarea>
+        </div>
+
+        <div id="fb-status" class="fb-status" role="status" aria-live="polite"></div>
+
+        <div class="modal-actions">
+          <button type="button" id="btn-fb-close">Kapat</button>
+          <button type="button" class="btn-primary" id="btn-fb-submit">📨 Gönder</button>
         </div>
       </div>
     </div>

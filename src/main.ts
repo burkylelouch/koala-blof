@@ -47,6 +47,8 @@ class KoalaGameApp {
   private timerAutoEndedKey = "";
   private reactTimerInterval: number | null = null;
   private soloPaused = false;
+  private fbAutoCloseTimer: number | null = null;
+  private fbSending = false;
 
   constructor() {
     this.scene = new CozyTableScene(
@@ -1985,6 +1987,8 @@ class KoalaGameApp {
     $("btn-settings").textContent = t("rulesBtn");
     $("btn-gallery").textContent = t("galleryBtn");
     $("btn-home-gallery").textContent = t("galleryBtn");
+    $("btn-feedback").textContent = t("feedbackBtn");
+    $("btn-home-feedback").textContent = t("feedbackBtn");
 
     // Sync theme label with current language
     const isDark = document.documentElement.getAttribute("data-theme") === "dark";
@@ -2113,6 +2117,30 @@ class KoalaGameApp {
     $("lbl-set-self-clear").textContent = t("setSelfClear");
     $("btn-settings-close").textContent = t("closeBtn");
     $("btn-settings-apply").textContent = t("saveApplyBtn");
+
+    // Feedback modal
+    $("fb-title").textContent = t("fbTitle");
+    $("fb-sub").textContent = t("fbSub");
+    $("lbl-fb-category").textContent = t("fbCategoryLabel");
+    const fbCatSel = $("fb-category") as HTMLSelectElement | null;
+    if (fbCatSel) {
+      const catMap: Record<string, string> = {
+        idea: t("fbCatIdea"),
+        bug: t("fbCatBug"),
+        balance: t("fbCatBalance"),
+        general: t("fbCatGeneral"),
+      };
+      Array.from(fbCatSel.options).forEach((opt) => {
+        if (catMap[opt.value]) opt.textContent = catMap[opt.value];
+      });
+    }
+    $("lbl-fb-rating").textContent = t("fbRatingLabel");
+    $("lbl-fb-name").textContent = t("fbNameLabel");
+    ($("fb-name") as HTMLInputElement).placeholder = t("fbNamePlaceholder");
+    $("lbl-fb-message").textContent = t("fbMsgLabel");
+    ($("fb-message") as HTMLTextAreaElement).placeholder = t("fbMsgPlaceholder");
+    $("btn-fb-close").textContent = t("closeBtn");
+    $("btn-fb-submit").textContent = this.fbSending ? t("fbSending") : t("fbSubmitBtn");
 
     // Player count select options (Home + Top Menu)
     for (const selId of ["home-player-count", "player-count"]) {
@@ -2334,13 +2362,133 @@ class KoalaGameApp {
       }
     };
 
-    // Info modal
+    // Info modal & Feedback modal
     $("btn-info-close").onclick = () => $("info-backdrop").classList.remove("open");
     $("info-backdrop").onclick = (e) => {
       if (e.target === $("info-backdrop")) $("info-backdrop").classList.remove("open");
     };
+
+    let selectedRating: number | null = null;
+    const fbStars = Array.from(document.querySelectorAll<HTMLButtonElement>("#fb-stars .fb-star"));
+    const syncFbStars = () => {
+      fbStars.forEach((btn) => {
+        const val = Number(btn.dataset.star || 0);
+        const active = selectedRating !== null && val <= selectedRating;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-pressed", String(active));
+      });
+    };
+    fbStars.forEach((btn) => {
+      btn.onclick = () => {
+        const val = Number(btn.dataset.star || 0);
+        if (!val) return;
+        selectedRating = selectedRating === val ? null : val;
+        syncFbStars();
+      };
+    });
+
+    const closeFeedback = () => {
+      if (this.fbAutoCloseTimer !== null) {
+        window.clearTimeout(this.fbAutoCloseTimer);
+        this.fbAutoCloseTimer = null;
+      }
+      $("feedback-backdrop").classList.remove("open");
+    };
+    const openFeedback = () => {
+      if (this.fbAutoCloseTimer !== null) {
+        window.clearTimeout(this.fbAutoCloseTimer);
+        this.fbAutoCloseTimer = null;
+      }
+      const fbName = $("fb-name") as HTMLInputElement;
+      const inpName = $("inp-name") as HTMLInputElement;
+      if (!fbName.value.trim() && inpName.value.trim()) {
+        fbName.value = inpName.value.trim().slice(0, 30);
+      }
+      const statusEl = $("fb-status");
+      statusEl.textContent = "";
+      statusEl.className = "fb-status";
+      $("feedback-backdrop").classList.add("open");
+    };
+
+    $("btn-feedback").onclick = () => {
+      this.closeMenu();
+      openFeedback();
+    };
+    $("btn-home-feedback").onclick = () => openFeedback();
+    $("btn-fb-close").onclick = () => closeFeedback();
+    $("feedback-backdrop").onclick = (e) => {
+      if (e.target === $("feedback-backdrop")) closeFeedback();
+    };
+    $("btn-fb-submit").onclick = async () => {
+      if (this.fbSending) return;
+      const msgEl = $("fb-message") as HTMLTextAreaElement;
+      const nameEl = $("fb-name") as HTMLInputElement;
+      const catEl = $("fb-category") as HTMLSelectElement;
+      const statusEl = $("fb-status");
+      const submitBtn = $("btn-fb-submit") as HTMLButtonElement;
+
+      const message = msgEl.value.trim();
+      if (message.length < 3) {
+        statusEl.textContent = t("fbTooShort");
+        statusEl.className = "fb-status err";
+        msgEl.focus();
+        return;
+      }
+
+      this.fbSending = true;
+      submitBtn.disabled = true;
+      submitBtn.textContent = t("fbSending");
+      statusEl.textContent = "";
+      statusEl.className = "fb-status";
+
+      try {
+        const res = await fetch("/api/feedback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: nameEl.value.trim(),
+            category: catEl.value,
+            rating: selectedRating,
+            message,
+            lang: getLang(),
+            mode: this.mode,
+          }),
+        });
+        let data: { ok?: boolean; error?: string } | null = null;
+        try {
+          data = (await res.json()) as { ok?: boolean; error?: string };
+        } catch {
+          data = null;
+        }
+        if (res.ok && data?.ok !== false) {
+          statusEl.textContent = t("fbSuccess");
+          statusEl.className = "fb-status ok";
+          msgEl.value = "";
+          selectedRating = null;
+          syncFbStars();
+          this.fbAutoCloseTimer = window.setTimeout(() => {
+            this.fbAutoCloseTimer = null;
+            closeFeedback();
+          }, 1300);
+        } else {
+          statusEl.textContent = data?.error || t("fbFailed");
+          statusEl.className = "fb-status err";
+        }
+      } catch {
+        statusEl.textContent = t("fbFailed");
+        statusEl.className = "fb-status err";
+      } finally {
+        this.fbSending = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = t("fbSubmitBtn");
+      }
+    };
+
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") $("info-backdrop").classList.remove("open");
+      if (e.key === "Escape") {
+        $("info-backdrop").classList.remove("open");
+        closeFeedback();
+      }
     });
 
     // Online room controls

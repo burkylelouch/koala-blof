@@ -20,3 +20,6 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Runtime user feedbacks (persisted locally on server)
+data/feedbacks.json

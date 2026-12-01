@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🐨 Koala Blöf — Geri Bildirim Yönetimi</title>
+  <script>
+    (() => {
+      const t = localStorage.getItem("koala-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <style>
+    :root {
+      --bg-top: #fffaf2;
+      --bg: #f5ede0;
+      --ink: #3c342e;
+      --ink-soft: #4b4139;
+      --muted: #766b62;
+      --cream: #fffdf9;
+      --effect-bg: #f8f3eb;
+      --input-bg: #fffdf9;
+      --link: #1f6f54;
+      --btn-bg: #fffdf9;
+      --btn-border: #3c342e;
+      --shadow: 0 10px 24px rgba(60, 52, 46, 0.08);
+      --shadow-hover: 0 16px 32px rgba(60, 52, 46, 0.13);
+      --tab-active-bg: #2f7d60;
+      --tab-active-ink: #fffdf9;
+      --rule-border: rgba(60, 52, 46, 0.13);
+      --tag-bg: rgba(47, 125, 96, 0.11);
+      --tag-ink: #1b5c43;
+      --warn-bg: rgba(255, 107, 91, 0.11);
+      --warn-border: rgba(255, 107, 91, 0.36);
+      --warn-ink: #a63225;
+      --info-bg: rgba(47, 125, 96, 0.09);
+      --info-border: rgba(47, 125, 96, 0.28);
+      --info-ink: #1e5b44;
+      --notice-bg: rgba(217, 146, 20, 0.12);
+      --notice-border: rgba(217, 146, 20, 0.36);
+      --notice-ink: #7d4c05;
+
+      /* Category accents */
+      --cat-bug-bg: rgba(232, 93, 74, 0.13);
+      --cat-bug-ink: #b03121;
+      --cat-bug-accent: #e85d4a;
+
+      --cat-idea-bg: rgba(217, 146, 20, 0.15);
+      --cat-idea-ink: #8a5400;
+      --cat-idea-accent: #e5a122;
+
+      --cat-balance-bg: rgba(66, 133, 214, 0.14);
+      --cat-balance-ink: #1e5799;
+      --cat-balance-accent: #4b91e2;
+
+      --cat-general-bg: rgba(214, 90, 132, 0.14);
+      --cat-general-ink: #9c2b54;
+      --cat-general-accent: #dc648c;
+
+      /* Status accents */
+      --st-new-bg: rgba(255, 107, 91, 0.16);
+      --st-new-ink: #a82c1e;
+      --st-new-border: rgba(255, 107, 91, 0.42);
+
+      --st-reviewed-bg: rgba(66, 133, 214, 0.15);
+      --st-reviewed-ink: #1d5696;
+      --st-reviewed-border: rgba(66, 133, 214, 0.38);
+
+      --st-done-bg: rgba(47, 125, 96, 0.15);
+      --st-done-ink: #1b5e44;
+      --st-done-border: rgba(47, 125, 96, 0.38);
+
+      --star-filled: #e69d18;
+      --star-empty: #cfc5b8;
+      --danger-bg: #fff3f1;
+      --danger-border: #d9534f;
+      --danger-ink: #b42d26;
+      --danger-hover: #e85d4a;
+    }
+
+    [data-theme="dark"] {
+      --bg-top: #18231e;
+      --bg: #101714;
+      --ink: #e7f0ea;
+      --ink-soft: #c5d4c9;
+      --muted: #8fa395;
+      --cream: #1b2521;
+      --effect-bg: #141d19;
+      --input-bg: #131b18;
+      --link: #5ae0a8;
+      --btn-bg: #22302a;
+      --btn-border: #43594d;
+      --shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+      --shadow-hover: 0 16px 34px rgba(0, 0, 0, 0.56);
+      --tab-active-bg: #4fd1a5;
+      --tab-active-ink: #10201a;
+      --rule-border: rgba(255, 255, 255, 0.11);
+      --tag-bg: rgba(90, 224, 168, 0.14);
+      --tag-ink: #8ef2c7;
+      --warn-bg: rgba(255, 107, 91, 0.15);
+      --warn-border: rgba(255, 107, 91, 0.45);
+      --warn-ink: #ff9c91;
+      --info-bg: rgba(90, 224, 168, 0.12);
+      --info-border: rgba(90, 224, 168, 0.3);
+      --info-ink: #8ef2c7;
+      --notice-bg: rgba(255, 209, 92, 0.13);
+      --notice-border: rgba(255, 209, 92, 0.34);
+      --notice-ink: #ffe08a;
+
+      --cat-bug-bg: rgba(255, 118, 102, 0.18);
+      --cat-bug-ink: #ffada3;
+      --cat-bug-accent: #ff7666;
+
+      --cat-idea-bg: rgba(255, 209, 92, 0.18);
+      --cat-idea-ink: #ffe08a;
+      --cat-idea-accent: #ffd15c;
+
+      --cat-balance-bg: rgba(102, 178, 255, 0.18);
+      --cat-balance-ink: #9fd0ff;
+      --cat-balance-accent: #66b2ff;
+
+      --cat-general-bg: rgba(244, 128, 168, 0.18);
+      --cat-general-ink: #ffafc9;
+      --cat-general-accent: #f480a8;
+
+      --st-new-bg: rgba(255, 118, 102, 0.2);
+      --st-new-ink: #ffb3aa;
+      --st-new-border: rgba(255, 118, 102, 0.45);
+
+      --st-reviewed-bg: rgba(102, 178, 255, 0.2);
+      --st-reviewed-ink: #a6d4ff;
+      --st-reviewed-border: rgba(102, 178, 255, 0.44);
+
+      --st-done-bg: rgba(79, 209, 165, 0.2);
+      --st-done-ink: #8ef2c7;
+      --st-done-border: rgba(79, 209, 165, 0.44);
+
+      --star-filled: #ffd15c;
+      --star-empty: #3e4f46;
+      --danger-bg: rgba(255, 107, 91, 0.14);
+      --danger-border: rgba(255, 118, 102, 0.55);
+      --danger-ink: #ff9c91;
+      --danger-hover: #d94b3e;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Nunito", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, var(--bg-top), var(--bg));
+      color: var(--ink);
+      padding: 28px 20px 64px;
+      min-height: 100vh;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Header */
+    header {
+      max-width: 1120px;
+      margin: 0 auto 24px;
+      text-align: center;
+    }
+    header h1 {
+      margin: 0 0 8px;
+      font-size: 1.9rem;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+    .header-controls {
+      margin-top: 14px;
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .pill-btn {
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.85rem;
+      padding: 7px 15px;
+      border-radius: 999px;
+      border: 2.5px solid var(--btn-border);
+      background: var(--btn-bg);
+      color: var(--ink);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
+      transition: transform 0.1s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+    .pill-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+    .pill-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+    .pill-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .pill-btn.primary {
+      background: var(--tab-active-bg);
+      color: var(--tab-active-ink);
+      border-color: var(--tab-active-bg);
+    }
+    .pill-btn.danger {
+      background: var(--danger-bg);
+      color: var(--danger-ink);
+      border-color: var(--danger-border);
+    }
+    .pill-btn.danger:hover:not(:disabled) {
+      background: var(--danger-hover);
+      color: #fff;
+      border-color: var(--danger-hover);
+    }
+
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    /* Auth Panel */
+    #auth-panel {
+      max-width: 450px;
+      margin: 34px auto 0;
+      background: var(--cream);
+      border: 2px solid var(--rule-border);
+      border-top: 5px solid var(--tab-active-bg);
+      border-radius: 22px;
+      padding: 28px 26px 24px;
+      box-shadow: var(--shadow);
+      animation: panelFade 0.22s ease;
+    }
+    .auth-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 18px;
+      background: var(--info-bg);
+      border: 2px solid var(--info-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.7rem;
+      margin: 0 auto 14px;
+    }
+    #auth-panel h2 {
+      margin: 0 0 6px;
+      font-size: 1.28rem;
+      text-align: center;
+    }
+    .auth-sub {
+      margin: 0 0 20px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.45;
+    }
+    .field-label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--ink-soft);
+      margin-bottom: 6px;
+    }
+    .password-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .text-input {
+      width: 100%;
+      font-family: inherit;
+      font-size: 0.96rem;
+      padding: 11px 14px;
+      border-radius: 13px;
+      border: 2px solid var(--rule-border);
+      background: var(--input-bg);
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .password-wrap .text-input {
+      padding-right: 44px;
+    }
+    .text-input:focus {
+      border-color: var(--tab-active-bg);
+      box-shadow: 0 0 0 3px var(--info-bg);
+    }
+    .toggle-vis-btn {
+      position: absolute;
+      right: 8px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 1.05rem;
+      padding: 6px 8px;
+      border-radius: 8px;
+    }
+    .toggle-vis-btn:hover {
+      color: var(--ink);
+      background: var(--effect-bg);
+    }
+    .auth-submit {
+      width: 100%;
+      margin-top: 14px;
+      padding: 11px 18px;
+      font-size: 0.95rem;
+    }
+    .auth-error {
+      margin-top: 14px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: var(--warn-bg);
+      border: 1.5px solid var(--warn-border);
+      color: var(--warn-ink);
+      font-size: 0.87rem;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+    .auth-hint {
+      margin-top: 18px;
+      padding: 11px 13px;
+      border-radius: 13px;
+      background: var(--effect-bg);
+      border: 1.5px solid var(--rule-border);
+      color: var(--muted);
+      font-size: 0.8rem;
+      line-height: 1.45;
+    }
+    .auth-hint code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.78rem;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: var(--tag-bg);
+      color: var(--tag-ink);
+      font-weight: 700;
+    }
+
+    /* Dashboard */
+    #dashboard {
+      animation: panelFade 0.22s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .toolbar-card {
+      background: var(--cream);
+      border: 2px solid var(--rule-border);
+      border-radius: 20px;
+      padding: 14px 18px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .toolbar-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .toolbar-title {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .toolbar-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Render Free-Tier Backup Notice */
+    .backup-notice {
+      background: var(--notice-bg);
+      border: 1.5px solid var(--notice-border);
+      color: var(--notice-ink);
+      border-radius: 16px;
+      padding: 11px 16px;
+      font-size: 0.85rem;
+      line-height: 1.45;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+    }
+    .backup-notice-ico {
+      font-size: 1.15rem;
+      flex-shrink: 0;
+    }
+
+    /* Summary KPI Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    .kpi-card {
+      background: var(--cream);
+      border: 2px solid var(--rule-border);
+      border-top: 4px solid var(--kpi-accent, var(--tab-active-bg));
+      border-radius: 18px;
+      padding: 15px 17px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+    }
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 900;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    .kpi-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    /* Filter & Search Bar */
+    .filter-card {
+      background: var(--cream);
+      border: 2px solid var(--rule-border);
+      border-radius: 20px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .filter-group-label {
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-right: 4px;
+    }
+    .chip-btn {
+      font-family: inherit;
+      font-size: 0.81rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1.5px solid var(--rule-border);
+      background: var(--effect-bg);
+      color: var(--ink-soft);
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .chip-btn:hover {
+      border-color: var(--tab-active-bg);
+      color: var(--ink);
+    }
+    .chip-btn.active {
+      background: var(--tab-active-bg);
+      color: var(--tab-active-ink);
+      border-color: var(--tab-active-bg);
+    }
+    .search-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 4px;
+      border-top: 1px dashed var(--rule-border);
+    }
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 220px;
+      max-width: 440px;
+    }
+    .search-wrap .text-input {
+      padding: 9px 36px 9px 36px;
+      font-size: 0.9rem;
+      border-radius: 999px;
+    }
+    .search-ico {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 0.92rem;
+      pointer-events: none;
+      opacity: 0.75;
+    }
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 800;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .search-clear:hover {
+      background: var(--effect-bg);
+      color: var(--ink);
+    }
+    .results-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.83rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .link-reset {
+      border: none;
+      background: transparent;
+      color: var(--link);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 2px 4px;
+    }
+
+    /* Feedback List */
+    .feedback-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .fb-card {
+      background: var(--cream);
+      border: 2px solid var(--rule-border);
+      border-left: 6px solid var(--cat-accent, var(--tab-active-bg));
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .fb-card:hover {
+      box-shadow: var(--shadow-hover);
+    }
+    .fb-card.is-done {
+      opacity: 0.86;
+    }
+    .fb-card.cat-bug { --cat-accent: var(--cat-bug-accent); }
+    .fb-card.cat-idea { --cat-accent: var(--cat-idea-accent); }
+    .fb-card.cat-balance { --cat-accent: var(--cat-balance-accent); }
+    .fb-card.cat-general { --cat-accent: var(--cat-general-accent); }
+
+    .fb-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .fb-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+    .cat-badge {
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .cat-badge.cat-bug { background: var(--cat-bug-bg); color: var(--cat-bug-ink); }
+    .cat-badge.cat-idea { background: var(--cat-idea-bg); color: var(--cat-idea-ink); }
+    .cat-badge.cat-balance { background: var(--cat-balance-bg); color: var(--cat-balance-ink); }
+    .cat-badge.cat-general { background: var(--cat-general-bg); color: var(--cat-general-ink); }
+
+    .status-pill {
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1.5px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .status-pill.st-new {
+      background: var(--st-new-bg);
+      color: var(--st-new-ink);
+      border-color: var(--st-new-border);
+    }
+    .status-pill.st-reviewed {
+      background: var(--st-reviewed-bg);
+      color: var(--st-reviewed-ink);
+      border-color: var(--st-reviewed-border);
+    }
+    .status-pill.st-done {
+      background: var(--st-done-bg);
+      color: var(--st-done-ink);
+      border-color: var(--st-done-border);
+    }
+
+    .stars-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--effect-bg);
+      border: 1px solid var(--rule-border);
+      font-size: 0.85rem;
+      font-weight: 800;
+    }
+    .stars-glyphs {
+      letter-spacing: 1px;
+      color: var(--star-filled);
+    }
+    .stars-empty {
+      color: var(--star-empty);
+    }
+    .stars-num {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .fb-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+    .fb-sender {
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .meta-tag {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 8px;
+      background: var(--effect-bg);
+      border: 1px solid var(--rule-border);
+      color: var(--ink-soft);
+    }
+
+    .fb-message {
+      margin: 0;
+      padding: 12px 14px;
+      border-radius: 13px;
+      background: var(--effect-bg);
+      border: 1px solid var(--rule-border);
+      color: var(--ink);
+      font-size: 0.94rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .fb-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 4px;
+    }
+    .status-btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .status-act-btn {
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1.5px solid var(--rule-border);
+      background: var(--btn-bg);
+      color: var(--ink-soft);
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+    .status-act-btn:hover:not(:disabled):not(.current) {
+      border-color: var(--tab-active-bg);
+      color: var(--ink);
+      transform: translateY(-1px);
+    }
+    .status-act-btn.current {
+      background: var(--tab-active-bg);
+      color: var(--tab-active-ink);
+      border-color: var(--tab-active-bg);
+      cursor: default;
+    }
+    .status-act-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .delete-btn {
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1.5px solid var(--danger-border);
+      background: var(--danger-bg);
+      color: var(--danger-ink);
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .delete-btn:hover:not(:disabled) {
+      background: var(--danger-hover);
+      color: #fff;
+      border-color: var(--danger-hover);
+    }
+    .delete-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Empty & Loading States */
+    .empty-state {
+      background: var(--cream);
+      border: 2px dashed var(--rule-border);
+      border-radius: 20px;
+      padding: 42px 22px;
+      text-align: center;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .empty-ico {
+      font-size: 2.5rem;
+      line-height: 1;
+    }
+    .empty-state h3 {
+      margin: 0;
+      font-size: 1.08rem;
+      color: var(--ink);
+    }
+    .empty-state p {
+      margin: 0;
+      max-width: 420px;
+      font-size: 0.9rem;
+      line-height: 1.48;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 1000;
+      padding: 11px 16px;
+      border-radius: 14px;
+      background: var(--ink);
+      color: var(--cream);
+      font-size: 0.87rem;
+      font-weight: 700;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .toast.is-error {
+      background: #c0392b;
+      color: #fff;
+    }
+
+    @keyframes panelFade {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 900px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    @media (max-width: 560px) {
+      body {
+        padding: 20px 14px 52px;
+      }
+      header h1 {
+        font-size: 1.5rem;
+      }
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .toolbar-card {
+        padding: 14px;
+      }
+      .toolbar-actions {
+        width: 100%;
+      }
+      .toolbar-actions .pill-btn {
+        flex: 1 1 calc(50% - 6px);
+      }
+      .fb-actions {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .delete-btn {
+        align-self: flex-end;
+      }
+      .toast {
+        left: 14px;
+        right: 14px;
+        bottom: 14px;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🐨 Koala Blöf — Geri Bildirim Yönetimi</h1>
+    <p>Oyuncuların hata bildirimlerini, önerilerini ve denge yorumlarını tek yerden incele.</p>
+    <div class="header-controls">
+      <a href="/" class="pill-btn">🎮 Oyuna Dön</a>
+      <button type="button" id="btn-theme" class="pill-btn" title="Tema değiştir">🌙 Koyu Mod</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ADMIN KEY GATE -->
+    <section id="auth-panel" aria-label="Yönetici Girişi">
+      <div class="auth-icon" aria-hidden="true">🔐</div>
+      <h2>Yönetici Girişi</h2>
+      <p class="auth-sub">Geri bildirim panelini görüntülemek için yönetici anahtarını gir.</p>
+
+      <form id="auth-form" novalidate>
+        <label for="admin-key-input" class="field-label">Yönetici Anahtarı</label>
+        <div class="password-wrap">
+          <input
+            type="password"
+            id="admin-key-input"
+            class="text-input"
+            placeholder="Anahtarı buraya yaz..."
+            autocomplete="current-password"
+            required
+          />
+          <button
+            type="button"
+            id="btn-toggle-key"
+            class="toggle-vis-btn"
+            aria-label="Anahtarı göster veya gizle"
+            title="Göster / Gizle"
+          >👁️</button>
+        </div>
+        <button type="submit" id="btn-login" class="pill-btn primary auth-submit">
+          🔓 Panele Gir
+        </button>
+      </form>
+
+      <div id="auth-error" class="auth-error hidden" role="alert"></div>
+
+      <div class="auth-hint">
+        💡 İpucu: Render.com ortam değişkenlerinden <code>FEEDBACK_ADMIN_KEY</code> değerini tanımlayarak yönetici anahtarını dilediğin zaman özelleştirebilirsin.
+      </div>
+    </section>
+
+    <!-- DASHBOARD -->
+    <section id="dashboard" class="hidden" aria-label="Geri Bildirim Paneli">
+      <div class="toolbar-card">
+        <div class="toolbar-meta">
+          <div class="toolbar-title">📬 Gelen Geri Bildirimler</div>
+          <div id="last-sync-text" class="toolbar-sub">Henüz yenilenmedi</div>
+        </div>
+        <div class="toolbar-actions">
+          <button type="button" id="btn-refresh" class="pill-btn">🔄 Yenile</button>
+          <button type="button" id="btn-export-json" class="pill-btn">⬇️ JSON İndir</button>
+          <button type="button" id="btn-export-csv" class="pill-btn">📊 CSV İndir</button>
+          <button type="button" id="btn-logout" class="pill-btn danger">🔒 Çıkış</button>
+        </div>
+      </div>
+
+      <div class="backup-notice" role="note">
+        <span class="backup-notice-ico" aria-hidden="true">💾</span>
+        <span>Render Free planında disk geçicidir: geri bildirimleri kalıcı olarak arşivlemek istersen Manual Deploy öncesinde <strong>JSON İndir</strong> veya <strong>CSV İndir</strong> ile yedek almayı unutma.</span>
+      </div>
+
+      <!-- KPI CARDS -->
+      <div class="kpi-grid">
+        <div class="kpi-card" style="--kpi-accent: #2f7d60;">
+          <div class="kpi-label">Toplam Geri Bildirim</div>
+          <div id="kpi-total" class="kpi-value">0</div>
+          <div id="kpi-total-sub" class="kpi-sub">Kayıtlı mesajlar</div>
+        </div>
+        <div class="kpi-card" style="--kpi-accent: #e85d4a;">
+          <div class="kpi-label">Yeni (Okunmamış)</div>
+          <div id="kpi-new" class="kpi-value">0</div>
+          <div id="kpi-new-sub" class="kpi-sub">İncelenmeyi bekleyen</div>
+        </div>
+        <div class="kpi-card" style="--kpi-accent: #e5a122;">
+          <div class="kpi-label">Ortalama Puan</div>
+          <div id="kpi-rating" class="kpi-value">—</div>
+          <div id="kpi-rating-sub" class="kpi-sub">Henüz puan verilmedi</div>
+        </div>
+        <div class="kpi-card" style="--kpi-accent: #4b91e2;">
+          <div class="kpi-label">Hata / Öneri Dağılımı</div>
+          <div id="kpi-split" class="kpi-value">🐛 0 • 💡 0</div>
+          <div id="kpi-split-sub" class="kpi-sub">⚖️ 0 Denge • ❤️ 0 Genel</div>
+        </div>
+      </div>
+
+      <!-- FILTER & SEARCH -->
+      <div class="filter-card">
+        <div class="filter-row">
+          <div class="filter-group" id="cat-filters" role="group" aria-label="Kategori filtresi">
+            <span class="filter-group-label">Kategori:</span>
+            <button type="button" class="chip-btn active" data-cat="all">Tümü</button>
+            <button type="button" class="chip-btn" data-cat="bug">🐛 Hata</button>
+            <button type="button" class="chip-btn" data-cat="idea">💡 Öneri</button>
+            <button type="button" class="chip-btn" data-cat="balance">⚖️ Denge</button>
+            <button type="button" class="chip-btn" data-cat="general">❤️ Genel</button>
+          </div>
+        </div>
+        <div class="filter-row">
+          <div class="filter-group" id="status-filters" role="group" aria-label="Durum filtresi">
+            <span class="filter-group-label">Durum:</span>
+            <button type="button" class="chip-btn active" data-status="all">Tümü</button>
+            <button type="button" class="chip-btn" data-status="new">🆕 Yeni</button>
+            <button type="button" class="chip-btn" data-status="reviewed">👀 İncelendi</button>
+            <button type="button" class="chip-btn" data-status="done">✅ Yapıldı</button>
+          </div>
+        </div>
+        <div class="search-row">
+          <div class="search-wrap">
+            <span class="search-ico" aria-hidden="true">🔍</span>
+            <input
+              type="search"
+              id="search-input"
+              class="text-input"
+              placeholder="İsim veya mesaj içinde ara..."
+              aria-label="İsim veya mesaj içinde ara"
+            />
+            <button type="button" id="btn-clear-search" class="search-clear hidden" aria-label="Aramayı temizle">✕</button>
+          </div>
+          <div class="results-info">
+            <span id="results-count">0 kayıt gösteriliyor</span>
+            <button type="button" id="btn-reset-filters" class="link-reset hidden">Filtreleri sıfırla</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- FEEDBACK LIST -->
+      <div id="feedback-list" class="feedback-list" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "koala-fb-key";
+      const THEME_KEY = "koala-theme";
+
+      const CATEGORY_META = {
+        bug: { label: "🐛 Hata", cls: "cat-bug" },
+        idea: { label: "💡 Öneri", cls: "cat-idea" },
+        balance: { label: "⚖️ Denge", cls: "cat-balance" },
+        general: { label: "❤️ Genel", cls: "cat-general" }
+      };
+
+      const STATUS_META = {
+        new: { label: "🆕 Yeni", short: "Yeni", cls: "st-new" },
+        reviewed: { label: "👀 İncelendi", short: "İncelendi", cls: "st-reviewed" },
+        done: { label: "✅ Yapıldı", short: "Yapıldı", cls: "st-done" }
+      };
+
+      const state = {
+        adminKey: "",
+        items: [],
+        category: "all",
+        status: "all",
+        query: "",
+        loading: false,
+        lastSync: null
+      };
+
+      // DOM refs
+      const btnTheme = document.getElementById("btn-theme");
+      const authPanel = document.getElementById("auth-panel");
+      const authForm = document.getElementById("auth-form");
+      const adminKeyInput = document.getElementById("admin-key-input");
+      const btnToggleKey = document.getElementById("btn-toggle-key");
+      const btnLogin = document.getElementById("btn-login");
+      const authError = document.getElementById("auth-error");
+
+      const dashboard = document.getElementById("dashboard");
+      const lastSyncText = document.getElementById("last-sync-text");
+      const btnRefresh = document.getElementById("btn-refresh");
+      const btnExportJson = document.getElementById("btn-export-json");
+      const btnExportCsv = document.getElementById("btn-export-csv");
+      const btnLogout = document.getElementById("btn-logout");
+
+      const kpiTotal = document.getElementById("kpi-total");
+      const kpiTotalSub = document.getElementById("kpi-total-sub");
+      const kpiNew = document.getElementById("kpi-new");
+      const kpiNewSub = document.getElementById("kpi-new-sub");
+      const kpiRating = document.getElementById("kpi-rating");
+      const kpiRatingSub = document.getElementById("kpi-rating-sub");
+      const kpiSplit = document.getElementById("kpi-split");
+      const kpiSplitSub = document.getElementById("kpi-split-sub");
+
+      const catFilters = document.getElementById("cat-filters");
+      const statusFilters = document.getElementById("status-filters");
+      const searchInput = document.getElementById("search-input");
+      const btnClearSearch = document.getElementById("btn-clear-search");
+      const resultsCount = document.getElementById("results-count");
+      const btnResetFilters = document.getElementById("btn-reset-filters");
+      const feedbackList = document.getElementById("feedback-list");
+      const toastEl = document.getElementById("toast");
+
+      let toastTimer = null;
+
+      function showToast(msg, isError = false) {
+        toastEl.textContent = msg;
+        toastEl.classList.toggle("is-error", Boolean(isError));
+        toastEl.classList.add("show");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove("show");
+        }, 2800);
+      }
+
+      // Theme handling
+      function syncThemeBtn() {
+        const dark = document.documentElement.getAttribute("data-theme") === "dark";
+        btnTheme.textContent = dark ? "☀️ Açık Mod" : "🌙 Koyu Mod";
+      }
+
+      btnTheme.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", next);
+        localStorage.setItem(THEME_KEY, next);
+        syncThemeBtn();
+      });
+
+      syncThemeBtn();
+
+      // Password show/hide
+      btnToggleKey.addEventListener("click", () => {
+        const isPass = adminKeyInput.type === "password";
+        adminKeyInput.type = isPass ? "text" : "password";
+        btnToggleKey.textContent = isPass ? "🙈" : "👁️";
+      });
+
+      function showAuthError(msg) {
+        authError.textContent = msg;
+        authError.classList.remove("hidden");
+      }
+
+      function clearAuthError() {
+        authError.textContent = "";
+        authError.classList.add("hidden");
+      }
+
+      function showAuthGate(errorMessage) {
+        state.adminKey = "";
+        state.items = [];
+        sessionStorage.removeItem(STORAGE_KEY);
+        dashboard.classList.add("hidden");
+        authPanel.classList.remove("hidden");
+        if (errorMessage) {
+          showAuthError(errorMessage);
+        } else {
+          clearAuthError();
+        }
+        adminKeyInput.focus();
+      }
+
+      function showDashboard() {
+        clearAuthError();
+        authPanel.classList.add("hidden");
+        dashboard.classList.remove("hidden");
+      }
+
+      function formatDateTime(iso) {
+        if (!iso) return "Tarih bilinmiyor";
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return String(iso);
+        try {
+          return d.toLocaleString("tr-TR", {
+            year: "numeric",
+            month: "short",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit"
+          });
+        } catch (_) {
+          return d.toLocaleString("tr-TR");
+        }
+      }
+
+      function getTodayDateSlug() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, "0");
+        const d = String(now.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+
+      function sortItemsNewestFirst(items) {
+        return [...items].sort((a, b) => {
+          const ta = Date.parse(a && a.createdAt ? a.createdAt : "") || 0;
+          const tb = Date.parse(b && b.createdAt ? b.createdAt : "") || 0;
+          return tb - ta;
+        });
+      }
+
+      async function fetchFeedbacks(key, { silent = false } = {}) {
+        state.loading = true;
+        btnRefresh.disabled = true;
+        btnLogin.disabled = true;
+        if (!silent) {
+          btnRefresh.textContent = "⏳ Yükleniyor...";
+        }
+
+        try {
+          const res = await fetch("/api/feedback", {
+            method: "GET",
+            headers: { "x-admin-key": key }
+          });
+
+          if (res.status === 401) {
+            let errText = "Yönetici anahtarı hatalı. Lütfen tekrar dene.";
+            try {
+              const body = await res.json();
+              if (body && body.error) errText = `Yetkisiz erişim (401): ${body.error}`;
+            } catch (_) { /* ignore */ }
+            return { ok: false, status: 401, error: errText };
+          }
+
+          if (!res.ok) {
+            return { ok: false, status: res.status, error: `Sunucu hatası (${res.status}). Lütfen tekrar dene.` };
+          }
+
+          const data = await res.json();
+          const items = Array.isArray(data && data.items) ? data.items : [];
+          state.adminKey = key;
+          state.items = sortItemsNewestFirst(items);
+          state.lastSync = new Date();
+          sessionStorage.setItem(STORAGE_KEY, key);
+
+          showDashboard();
+          renderDashboard();
+          return { ok: true };
+        } catch (_) {
+          return { ok: false, status: 0, error: "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene." };
+        } finally {
+          state.loading = false;
+          btnRefresh.disabled = false;
+          btnLogin.disabled = false;
+          btnRefresh.textContent = "🔄 Yenile";
+        }
+      }
+
+      async function updateItemStatus(id, newStatus, cardEl) {
+        const buttons = cardEl.querySelectorAll("button");
+        buttons.forEach((b) => { b.disabled = true; });
+
+        try {
+          const res = await fetch("/api/feedback", {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              "x-admin-key": state.adminKey
+            },
+            body: JSON.stringify({ id, status: newStatus })
+          });
+
+          if (res.status === 401) {
+            showAuthGate("Oturum süresi doldu veya anahtar geçersiz (401). Lütfen tekrar giriş yap.");
+            return;
+          }
+          if (!res.ok) {
+            showToast(`Durum güncellenemedi (${res.status})`, true);
+            buttons.forEach((b) => { b.disabled = false; });
+            return;
+          }
+
+          const data = await res.json();
+          const updated = data && data.item ? data.item : null;
+          state.items = state.items.map((it) => {
+            if (it.id !== id) return it;
+            return updated ? updated : { ...it, status: newStatus };
+          });
+
+          renderDashboard();
+          const stMeta = STATUS_META[newStatus];
+          showToast(`Durum güncellendi: ${stMeta ? stMeta.label : newStatus}`);
+        } catch (_) {
+          showToast("Bağlantı hatası: durum güncellenemedi.", true);
+          buttons.forEach((b) => { b.disabled = false; });
+        }
+      }
+
+      async function deleteItem(item, cardEl) {
+        const sender = item.name && String(item.name).trim() ? String(item.name).trim() : "Anonim";
+        const ok = window.confirm(`"${sender}" tarafından gönderilen geri bildirimi kalıcı olarak silmek istiyor musun?`);
+        if (!ok) return;
+
+        const buttons = cardEl.querySelectorAll("button");
+        buttons.forEach((b) => { b.disabled = true; });
+
+        try {
+          const res = await fetch(`/api/feedback?id=${encodeURIComponent(item.id)}`, {
+            method: "DELETE",
+            headers: { "x-admin-key": state.adminKey }
+          });
+
+          if (res.status === 401) {
+            showAuthGate("Oturum süresi doldu veya anahtar geçersiz (401). Lütfen tekrar giriş yap.");
+            return;
+          }
+          if (!res.ok) {
+            showToast(`Silme işlemi başarısız (${res.status})`, true);
+            buttons.forEach((b) => { b.disabled = false; });
+            return;
+          }
+
+          state.items = state.items.filter((it) => it.id !== item.id);
+          renderDashboard();
+          showToast("Geri bildirim silindi.");
+        } catch (_) {
+          showToast("Bağlantı hatası: kayıt silinemedi.", true);
+          buttons.forEach((b) => { b.disabled = false; });
+        }
+      }
+
+      function renderKpis() {
+        const total = state.items.length;
+        const newCount = state.items.filter((i) => i.status === "new").length;
+        const doneCount = state.items.filter((i) => i.status === "done").length;
+
+        const rated = state.items.filter((i) => typeof i.rating === "number" && i.rating >= 1 && i.rating <= 5);
+        const avg = rated.length
+          ? (rated.reduce((sum, i) => sum + i.rating, 0) / rated.length).toFixed(1)
+          : null;
+
+        const bugCount = state.items.filter((i) => i.category === "bug").length;
+        const ideaCount = state.items.filter((i) => i.category === "idea").length;
+        const balanceCount = state.items.filter((i) => i.category === "balance").length;
+        const generalCount = state.items.filter((i) => i.category === "general").length;
+
+        kpiTotal.textContent = String(total);
+        kpiTotalSub.textContent = `${doneCount} tamamlandı`;
+
+        kpiNew.textContent = String(newCount);
+        kpiNewSub.textContent = newCount > 0 ? "İncelenmeyi bekliyor" : "Hepsi incelendi 🎉";
+
+        kpiRating.textContent = avg !== null ? `⭐ ${avg} / 5` : "—";
+        kpiRatingSub.textContent = rated.length > 0 ? `${rated.length} puanlı değerlendirme` : "Henüz puan verilmedi";
+
+        kpiSplit.textContent = `🐛 ${bugCount} • 💡 ${ideaCount}`;
+        kpiSplitSub.textContent = `⚖️ ${balanceCount} Denge • ❤️ ${generalCount} Genel`;
+
+        if (state.lastSync) {
+          lastSyncText.textContent = `Son yenileme: ${state.lastSync.toLocaleTimeString("tr-TR", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit"
+          })}`;
+        }
+      }
+
+      function getFilteredItems() {
+        const q = state.query.trim().toLocaleLowerCase("tr-TR");
+        return state.items.filter((item) => {
+          if (state.category !== "all" && item.category !== state.category) return false;
+          if (state.status !== "all" && item.status !== state.status) return false;
+          if (q) {
+            const name = String(item.name || "").toLocaleLowerCase("tr-TR");
+            const msg = String(item.message || "").toLocaleLowerCase("tr-TR");
+            if (!name.includes(q) && !msg.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function buildStarBadge(rating) {
+        if (typeof rating !== "number" || rating < 1 || rating > 5) return null;
+        const rounded = Math.round(rating);
+        const wrap = document.createElement("span");
+        wrap.className = "stars-wrap";
+        wrap.title = `Puan: ${rounded} / 5`;
+
+        const filled = document.createElement("span");
+        filled.className = "stars-glyphs";
+        filled.textContent = "★".repeat(rounded);
+
+        const empty = document.createElement("span");
+        empty.className = "stars-empty";
+        empty.textContent = "☆".repeat(5 - rounded);
+
+        const num = document.createElement("span");
+        num.className = "stars-num";
+        num.textContent = `${rounded}/5`;
+
+        wrap.append(filled, empty, num);
+        return wrap;
+      }
+
+      function createFeedbackCard(item) {
+        const catInfo = CATEGORY_META[item.category] || { label: String(item.category || "Genel"), cls: "cat-general" };
+        const stInfo = STATUS_META[item.status] || STATUS_META.new;
+
+        const card = document.createElement("article");
+        card.className = `fb-card ${catInfo.cls}${item.status === "done" ? " is-done" : ""}`;
+
+        // Top row: category, status, rating
+        const top = document.createElement("div");
+        top.className = "fb-top";
+
+        const badges = document.createElement("div");
+        badges.className = "fb-badges";
+
+        const catBadge = document.createElement("span");
+        catBadge.className = `cat-badge ${catInfo.cls}`;
+        catBadge.textContent = catInfo.label;
+        badges.appendChild(catBadge);
+
+        const statusPill = document.createElement("span");
+        statusPill.className = `status-pill ${stInfo.cls}`;
+        statusPill.textContent = stInfo.label;
+        badges.appendChild(statusPill);
+
+        top.appendChild(badges);
+
+        const starBadge = buildStarBadge(item.rating);
+        if (starBadge) {
+          top.appendChild(starBadge);
+        }
+
+        // Meta row: sender, date, mode, lang
+        const meta = document.createElement("div");
+        meta.className = "fb-meta";
+
+        const sender = document.createElement("span");
+        sender.className = "fb-sender";
+        const rawName = item.name && String(item.name).trim() ? String(item.name).trim() : "Anonim Oyuncu";
+        sender.textContent = `👤 ${rawName}`;
+        meta.appendChild(sender);
+
+        const dateSpan = document.createElement("span");
+        dateSpan.textContent = `🕒 ${formatDateTime(item.createdAt)}`;
+        meta.appendChild(dateSpan);
+
+        const modeTag = document.createElement("span");
+        modeTag.className = "meta-tag";
+        modeTag.textContent = item.mode === "online" ? "🌐 Online" : "🤖 Solo";
+        meta.appendChild(modeTag);
+
+        const langTag = document.createElement("span");
+        langTag.className = "meta-tag";
+        langTag.textContent = String(item.lang || "tr").toUpperCase();
+        meta.appendChild(langTag);
+
+        // Message body (strictly textContent to prevent XSS)
+        const msgEl = document.createElement("p");
+        msgEl.className = "fb-message";
+        msgEl.textContent = item.message != null ? String(item.message) : "";
+
+        // Actions row: status buttons + delete
+        const actions = document.createElement("div");
+        actions.className = "fb-actions";
+
+        const statusGroup = document.createElement("div");
+        statusGroup.className = "status-btn-group";
+
+        ["new", "reviewed", "done"].forEach((stKey) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `status-act-btn${item.status === stKey ? " current" : ""}`;
+          btn.textContent = STATUS_META[stKey].label;
+          if (item.status === stKey) {
+            btn.setAttribute("aria-pressed", "true");
+          } else {
+            btn.setAttribute("aria-pressed", "false");
+            btn.addEventListener("click", () => updateItemStatus(item.id, stKey, card));
+          }
+          statusGroup.appendChild(btn);
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "delete-btn";
+        delBtn.textContent = "🗑️ Sil";
+        delBtn.addEventListener("click", () => deleteItem(item, card));
+
+        actions.append(statusGroup, delBtn);
+
+        card.append(top, meta, msgEl, actions);
+        return card;
+      }
+
+      function renderEmptyState(hasFilters) {
+        const box = document.createElement("div");
+        box.className = "empty-state";
+
+        const ico = document.createElement("div");
+        ico.className = "empty-ico";
+        ico.textContent = hasFilters ? "🔎" : "🐨";
+
+        const title = document.createElement("h3");
+        title.textContent = hasFilters
+          ? "Filtrelere uyan geri bildirim bulunamadı"
+          : "Henüz geri bildirim yok";
+
+        const desc = document.createElement("p");
+        desc.textContent = hasFilters
+          ? "Farklı bir kategori, durum veya arama terimi deneyebilir ya da filtreleri temizleyebilirsin."
+          : "Oyuncular oyun içinden hata raporu, öneri veya yorum gönderdiğinde burada listelenecek.";
+
+        box.append(ico, title, desc);
+
+        if (hasFilters) {
+          const resetBtn = document.createElement("button");
+          resetBtn.type = "button";
+          resetBtn.className = "pill-btn";
+          resetBtn.textContent = "✨ Filtreleri Temizle";
+          resetBtn.addEventListener("click", resetFilters);
+          box.appendChild(resetBtn);
+        }
+
+        return box;
+      }
+
+      function renderList() {
+        const filtered = getFilteredItems();
+        const hasFilters = state.category !== "all" || state.status !== "all" || state.query.trim() !== "";
+
+        resultsCount.textContent = hasFilters
+          ? `${filtered.length} / ${state.items.length} kayıt gösteriliyor`
+          : `${state.items.length} kayıt gösteriliyor`;
+        btnResetFilters.classList.toggle("hidden", !hasFilters);
+        btnClearSearch.classList.toggle("hidden", state.query.length === 0);
+
+        feedbackList.replaceChildren();
+        if (filtered.length === 0) {
+          feedbackList.appendChild(renderEmptyState(hasFilters && state.items.length > 0));
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+        filtered.forEach((item) => {
+          frag.appendChild(createFeedbackCard(item));
+        });
+        feedbackList.appendChild(frag);
+      }
+
+      function renderDashboard() {
+        renderKpis();
+        renderList();
+      }
+
+      function resetFilters() {
+        state.category = "all";
+        state.status = "all";
+        state.query = "";
+        searchInput.value = "";
+        catFilters.querySelectorAll(".chip-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.cat === "all");
+        });
+        statusFilters.querySelectorAll(".chip-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.status === "all");
+        });
+        renderList();
+      }
+
+      // Export helpers
+      function triggerDownload(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function escapeCsvCell(value, guardFormula = false) {
+        let str = value == null ? "" : String(value);
+        if (guardFormula && /^[=+\-@\t\r]/.test(str)) {
+          str = "'" + str;
+        }
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+
+      function exportJson() {
+        if (state.items.length === 0) {
+          showToast("İndirilecek geri bildirim yok.", true);
+          return;
+        }
+        const filename = `koala-blof-feedbacks-${getTodayDateSlug()}.json`;
+        const payload = JSON.stringify(state.items, null, 2);
+        triggerDownload(payload, filename, "application/json;charset=utf-8");
+        showToast(`JSON indirildi (${state.items.length} kayıt).`);
+      }
+
+      function exportCsv() {
+        if (state.items.length === 0) {
+          showToast("İndirilecek geri bildirim yok.", true);
+          return;
+        }
+        const headers = ["id", "createdAt", "name", "category", "rating", "status", "mode", "lang", "message"];
+        const lines = [headers.join(",")];
+        state.items.forEach((item) => {
+          const row = [
+            escapeCsvCell(item.id, false),
+            escapeCsvCell(item.createdAt, false),
+            escapeCsvCell(item.name, true),
+            escapeCsvCell(item.category, false),
+            escapeCsvCell(item.rating == null ? "" : item.rating, false),
+            escapeCsvCell(item.status, false),
+            escapeCsvCell(item.mode, false),
+            escapeCsvCell(item.lang, false),
+            escapeCsvCell(item.message, true)
+          ];
+          lines.push(row.join(","));
+        });
+        const csvContent = "\uFEFF" + lines.join("\r\n");
+        const filename = `koala-blof-feedbacks-${getTodayDateSlug()}.csv`;
+        triggerDownload(csvContent, filename, "text/csv;charset=utf-8");
+        showToast(`CSV indirildi (${state.items.length} kayıt).`);
+      }
+
+      // Event bindings
+      authForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const key = adminKeyInput.value.trim();
+        if (!key) {
+          showAuthError("Lütfen yönetici anahtarını gir.");
+          adminKeyInput.focus();
+          return;
+        }
+        clearAuthError();
+        const result = await fetchFeedbacks(key);
+        if (!result.ok) {
+          showAuthError(result.error);
+          adminKeyInput.focus();
+          adminKeyInput.select();
+        } else {
+          adminKeyInput.value = "";
+        }
+      });
+
+      btnRefresh.addEventListener("click", async () => {
+        if (!state.adminKey) return;
+        const result = await fetchFeedbacks(state.adminKey);
+        if (!result.ok) {
+          if (result.status === 401) {
+            showAuthGate(result.error);
+          } else {
+            showToast(result.error, true);
+          }
+        } else {
+          showToast("Geri bildirimler yenilendi.");
+        }
+      });
+
+      btnExportJson.addEventListener("click", exportJson);
+      btnExportCsv.addEventListener("click", exportCsv);
+
+      btnLogout.addEventListener("click", () => {
+        showAuthGate();
+        showToast("Çıkış yapıldı.");
+      });
+
+      catFilters.addEventListener("click", (e) => {
+        const btn = e.target.closest(".chip-btn");
+        if (!btn) return;
+        state.category = btn.dataset.cat || "all";
+        catFilters.querySelectorAll(".chip-btn").forEach((b) => {
+          b.classList.toggle("active", b === btn);
+        });
+        renderList();
+      });
+
+      statusFilters.addEventListener("click", (e) => {
+        const btn = e.target.closest(".chip-btn");
+        if (!btn) return;
+        state.status = btn.dataset.status || "all";
+        statusFilters.querySelectorAll(".chip-btn").forEach((b) => {
+          b.classList.toggle("active", b === btn);
+        });
+        renderList();
+      });
+
+      searchInput.addEventListener("input", () => {
+        state.query = searchInput.value;
+        renderList();
+      });
+
+      btnClearSearch.addEventListener("click", () => {
+        state.query = "";
+        searchInput.value = "";
+        renderList();
+        searchInput.focus();
+      });
+
+      btnResetFilters.addEventListener("click", resetFilters);
+
+      // Auto-login from sessionStorage if present
+      (async () => {
+        const savedKey = sessionStorage.getItem(STORAGE_KEY);
+        if (savedKey) {
+          const result = await fetchFeedbacks(savedKey, { silent: true });
+          if (!result.ok) {
+            showAuthGate(result.status === 401 ? "Kayıtlı yönetici anahtarı geçersiz. Lütfen tekrar giriş yap." : result.error);
+          }
+        } else {
+          adminKeyInput.focus();
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>

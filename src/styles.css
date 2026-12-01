@@ -1951,6 +1951,106 @@ button:disabled {
   font-weight: 700;
 }
 
+/* === IN-GAME FEEDBACK MODAL === */
+.fb-modal {
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+.fb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 11px;
+}
+.fb-field label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+.fb-field select,
+.fb-field input {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 8px 11px;
+  font-size: 0.84rem;
+  color: var(--ink);
+  user-select: text;
+}
+.fb-textarea {
+  width: 100%;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 9px 11px;
+  resize: vertical;
+  min-height: 88px;
+  user-select: text;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+.fb-field select:focus,
+.fb-field input:focus,
+.fb-textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(82, 201, 158, 0.22);
+  background: var(--surface-solid);
+}
+.fb-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fb-star {
+  font-size: 1.4rem;
+  line-height: 1;
+  padding: 5px 9px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border);
+  color: var(--muted);
+  box-shadow: none;
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.14s ease,
+    border-color 0.14s ease, background 0.14s ease;
+}
+.fb-star:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.14);
+  color: #f5b82e;
+  border-color: rgba(245, 184, 46, 0.6);
+  box-shadow: 0 4px 10px rgba(245, 184, 46, 0.2);
+}
+.fb-star.active {
+  color: #f5b82e;
+  background: rgba(245, 184, 46, 0.16);
+  border-color: #f5b82e;
+  text-shadow: 0 1px 6px rgba(245, 184, 46, 0.35);
+}
+.fb-status {
+  font-size: 0.82rem;
+  font-weight: 800;
+  min-height: 20px;
+  margin-top: 2px;
+  line-height: 1.38;
+}
+.fb-status.ok {
+  color: #1f9d68;
+}
+[data-theme="dark"] .fb-status.ok {
+  color: #52c99e;
+}
+.fb-status.err {
+  color: #df4343;
+}
+[data-theme="dark"] .fb-status.err {
+  color: #ff7b6b;
+}
+
 /* === CSS COMIC PLACEHOLDER ART (NEW CARDS) === */
 .card-placeholder {
   width: 100%;

@@ -1598,6 +1598,69 @@ class Room {
   }
 }
 
+// === FEEDBACK STORAGE & AUTH ===
+const FEEDBACK_FILE = path.resolve(ROOT, "data", "feedbacks.json");
+const FEEDBACK_ADMIN_KEY = process.env.FEEDBACK_ADMIN_KEY || "koala2026";
+const FEEDBACK_MAX_ITEMS = 500;
+const FEEDBACK_RATE_WINDOW_MS = 600000;
+const FEEDBACK_RATE_MAX = 5;
+const FEEDBACK_CATEGORIES = new Set(["bug", "idea", "balance", "general"]);
+const FEEDBACK_STATUSES = new Set(["new", "reviewed", "done"]);
+const feedbackRateMap = new Map();
+
+function loadFeedbacks() {
+  try {
+    if (!fs.existsSync(FEEDBACK_FILE)) return [];
+    const raw = fs.readFileSync(FEEDBACK_FILE, "utf8");
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, FEEDBACK_MAX_ITEMS) : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveFeedbacks(items) {
+  const dir = path.dirname(FEEDBACK_FILE);
+  fs.mkdirSync(dir, { recursive: true });
+  const payload = JSON.stringify(items.slice(0, FEEDBACK_MAX_ITEMS), null, 2);
+  const tmpFile = `${FEEDBACK_FILE}.tmp`;
+  try {
+    fs.writeFileSync(tmpFile, payload, "utf8");
+    fs.renameSync(tmpFile, FEEDBACK_FILE);
+  } catch (_) {
+    try {
+      fs.writeFileSync(FEEDBACK_FILE, payload, "utf8");
+    } catch (err) {
+      console.error("Feedback save error:", err);
+    }
+    try {
+      if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+    } catch (_) {}
+  }
+}
+
+let feedbackStore = loadFeedbacks();
+
+function getClientIp(req) {
+  return String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "local")
+    .split(",")[0]
+    .trim();
+}
+
+function isValidAdminKey(req, url) {
+  const headerVal = Array.isArray(req.headers["x-admin-key"])
+    ? req.headers["x-admin-key"][0]
+    : req.headers["x-admin-key"];
+  const raw = headerVal || url.searchParams.get("key") || "";
+  const candidate = String(raw).trim();
+  const expected = String(FEEDBACK_ADMIN_KEY).trim();
+  if (!candidate || !expected) return false;
+  const a = Buffer.from(candidate, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 // === HTTP HELPERS ===
 function readJson(req) {
   return new Promise((resolve, reject) => {
@@ -1615,7 +1678,13 @@ function sendJson(res, status, obj) {
 }
 
 function serveStatic(req, res, urlPath) {
-  const cleanRel = urlPath === "/" || urlPath === "/online" ? "index.html" : urlPath.replace(/^\/+/, "");
+  const isFeedback = urlPath === "/feedback" || urlPath === "/feedback/";
+  const cleanRel =
+    urlPath === "/" || urlPath === "/online"
+      ? "index.html"
+      : isFeedback
+        ? "preview/feedback.html"
+        : urlPath.replace(/^\/+/, "");
   const distCandidate = path.resolve(ROOT, "dist", cleanRel);
   const rootCandidate =
     urlPath === "/" || urlPath === "/online"
@@ -1641,20 +1710,60 @@ function serveStatic(req, res, urlPath) {
   tryRead(distCandidate, rootCandidate);
 }
 
-// Clean up idle rooms older than 6 hours
+// Clean up idle rooms older than 6 hours and stale feedback rate limits
 setInterval(() => {
-  const cutoff = Date.now() - 6 * 3600 * 1000;
+  const now = Date.now();
+  const cutoff = now - 6 * 3600 * 1000;
   for (const [code, r] of rooms.entries()) {
     if (r.lastActivity < cutoff) {
       r.destroy();
       rooms.delete(code);
     }
   }
+  for (const [ip, timestamps] of feedbackRateMap.entries()) {
+    const recent = timestamps.filter(ts => now - ts < FEEDBACK_RATE_WINDOW_MS);
+    if (recent.length === 0) feedbackRateMap.delete(ip);
+    else feedbackRateMap.set(ip, recent);
+  }
 }, 600000);
 
 // === SERVER ===
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+
+  if (req.method === "GET" && url.pathname === "/api/feedback") {
+    if (!isValidAdminKey(req, url)) return sendJson(res, 401, { error: "Geçersiz yönetici anahtarı." });
+    return sendJson(res, 200, { ok: true, items: feedbackStore });
+  }
+
+  if (req.method === "PATCH" && url.pathname === "/api/feedback") {
+    if (!isValidAdminKey(req, url)) return sendJson(res, 401, { error: "Geçersiz yönetici anahtarı." });
+    try {
+      const body = await readJson(req);
+      const id = typeof body.id === "string" ? body.id.trim() : "";
+      const status = typeof body.status === "string" ? body.status.trim() : "";
+      if (!id || !FEEDBACK_STATUSES.has(status)) {
+        return sendJson(res, 400, { error: "Geçersiz ID veya durum." });
+      }
+      const item = feedbackStore.find(f => f.id === id);
+      if (!item) return sendJson(res, 404, { error: "Geri bildirim bulunamadı." });
+      item.status = status;
+      saveFeedbacks(feedbackStore);
+      return sendJson(res, 200, { ok: true, item });
+    } catch (e) {
+      return sendJson(res, 400, { error: e.message || "Hata oluştu." });
+    }
+  }
+
+  if (req.method === "DELETE" && url.pathname === "/api/feedback") {
+    if (!isValidAdminKey(req, url)) return sendJson(res, 401, { error: "Geçersiz yönetici anahtarı." });
+    const id = (url.searchParams.get("id") || "").trim();
+    const idx = id ? feedbackStore.findIndex(f => f.id === id) : -1;
+    if (idx < 0) return sendJson(res, 404, { error: "Geri bildirim bulunamadı." });
+    feedbackStore.splice(idx, 1);
+    saveFeedbacks(feedbackStore);
+    return sendJson(res, 200, { ok: true });
+  }
 
   if (req.method === "GET" && url.pathname === "/api/state") {
     const code = (url.searchParams.get("code") || "").toUpperCase();
@@ -1728,6 +1837,59 @@ const server = http.createServer(async (req, res) => {
         const m = room.addMember(body.name || "Koala", false);
         room.broadcast();
         return sendJson(res, 200, { code, token: m.token, playerId: m.id, state: room.serializeFor(m) });
+      }
+
+      if (url.pathname === "/api/feedback") {
+        const ip = getClientIp(req);
+        const now = Date.now();
+        const recent = (feedbackRateMap.get(ip) || []).filter(ts => now - ts < FEEDBACK_RATE_WINDOW_MS);
+        if (recent.length >= FEEDBACK_RATE_MAX) {
+          feedbackRateMap.set(ip, recent);
+          return sendJson(res, 429, { error: "Çok sık geri bildirim gönderdin, biraz sonra tekrar dene." });
+        }
+
+        const message = typeof body.message === "string" ? body.message.trim() : "";
+        if (message.length < 3 || message.length > 1000) {
+          return sendJson(res, 400, { error: "Mesaj 3 ile 1000 karakter arasında olmalı." });
+        }
+
+        const rawCategory = typeof body.category === "string" ? body.category.trim() : "";
+        const category = FEEDBACK_CATEGORIES.has(rawCategory) ? rawCategory : "general";
+
+        let rating = null;
+        if (body.rating !== null && body.rating !== undefined && body.rating !== "") {
+          const parsedRating = Number(body.rating);
+          if (Number.isInteger(parsedRating) && parsedRating >= 1 && parsedRating <= 5) {
+            rating = parsedRating;
+          }
+        }
+
+        const rawName = typeof body.name === "string" ? body.name.trim().slice(0, 30) : "";
+        const name = rawName || "Anonim";
+        const lang = body.lang === "en" ? "en" : "tr";
+        const mode = body.mode === "online" ? "online" : "solo";
+
+        const entry = {
+          id: "fb_" + Date.now().toString(36) + "_" + crypto.randomBytes(3).toString("hex"),
+          createdAt: new Date().toISOString(),
+          name,
+          category,
+          rating,
+          message,
+          lang,
+          mode,
+          status: "new",
+        };
+
+        recent.push(now);
+        feedbackRateMap.set(ip, recent);
+
+        feedbackStore.unshift(entry);
+        if (feedbackStore.length > FEEDBACK_MAX_ITEMS) {
+          feedbackStore.length = FEEDBACK_MAX_ITEMS;
+        }
+        saveFeedbacks(feedbackStore);
+        return sendJson(res, 200, { ok: true, id: entry.id });
       }
 
       const code = String(body.code || "").trim().toUpperCase();
