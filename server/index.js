@@ -1623,7 +1623,7 @@ const FEEDBACK_FILE = process.env.FEEDBACK_FILE
   ? path.resolve(process.env.FEEDBACK_FILE)
   : path.resolve(ROOT, ".data", "feedbacks.json");
 const FEEDBACK_ADMIN_KEY = (process.env.FEEDBACK_ADMIN_KEY || "").trim();
-const FEEDBACK_ADMIN_ENABLED = FEEDBACK_ADMIN_KEY.length >= 16;
+const FEEDBACK_ADMIN_ENABLED = FEEDBACK_ADMIN_KEY.length >= 10;
 const FEEDBACK_MAX_ITEMS = 500;
 const FEEDBACK_RATE_WINDOW_MS = 600000;
 const FEEDBACK_RATE_MAX = 5;
@@ -2305,6 +2305,6 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`🐨 Koala Blöf Online sunucusu çalışıyor: http://localhost:${PORT}`);
   if (!FEEDBACK_ADMIN_ENABLED) {
-    console.warn("⚠️ FEEDBACK_ADMIN_KEY tanımlı değil veya 16 karakterden kısa — yönetici geri bildirim uç noktaları devre dışı (503).");
+    console.warn("⚠️ FEEDBACK_ADMIN_KEY tanımlı değil veya 10 karakterden kısa — yönetici geri bildirim uç noktaları devre dışı (503).");
   }
 });

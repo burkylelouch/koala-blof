@@ -1246,7 +1246,7 @@
           }
 
           if (res.status === 503) {
-            let errText = "Yönetici paneli şu an kapalı (503): Sunucuda en az 16 karakterlik FEEDBACK_ADMIN_KEY tanımlanmalı.";
+            let errText = "Yönetici paneli şu an kapalı (503): Sunucuda en az 10 karakterlik FEEDBACK_ADMIN_KEY tanımlanmalı.";
             try {
               const body = await res.json();
               if (body && body.error) errText = `Yönetici paneli şu an kapalı (503): ${body.error}`;
