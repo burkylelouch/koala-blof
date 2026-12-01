@@ -944,8 +944,11 @@ class Room {
           if (cardPos === -1) break;
           if (h === hit.victim) continue;
           const isLethal = G.hp[hit.victim] - hit.amt <= 0;
+          const victimIsHuman = !G.seats[hit.victim].isBot;
           const shouldReact = this.cfg.botDifficulty === "easy"
-            ? (isLethal ? Math.random() < 0.45 : Math.random() < 0.2)
+            ? (isLethal
+                ? Math.random() < (victimIsHuman ? 0.25 : 0.45)
+                : Math.random() < (victimIsHuman ? 0.1 : 0.2))
             : isLethal;
           if (shouldReact) {
             G.hand[h].splice(cardPos, 1);
@@ -1393,11 +1396,39 @@ class Room {
     if (cands.length === 0) return null;
 
     if (this.cfg.botDifficulty === "easy") {
+      const humanSeats = [];
+      for (let i = 0; i < G.n; i++) {
+        if (i !== me && !G.seats[i].isBot) humanSeats.push(i);
+      }
+      const targetHuman =
+        humanSeats.length > 0 ? humanSeats[Math.floor(Math.random() * humanSeats.length)] : -1;
+
       const scored = cands.map(cd => {
         const v = this.makeView(me);
         this.dryPlay(v, me, cd.cid, cd.arg);
-        return { cd, sc: this.evalView(v, me) + cd.bonus };
+        return {
+          cd,
+          sc: this.evalView(v, me) + cd.bonus,
+          humanSc: targetHuman >= 0 ? this.evalView(v, targetHuman) : 0,
+        };
       });
+
+      // Low-probability (~20%) subtle human-favorable blunder in Easy mode
+      if (targetHuman >= 0 && Math.random() < 0.2) {
+        const baseHuman = this.evalView(this.makeView(me), targetHuman);
+        const allowLethalHelp = Math.random() < 0.35;
+        const helpful = scored
+          .filter(
+            x =>
+              x.humanSc > baseHuman + 0.008 &&
+              (allowLethalHelp || x.humanSc < 9.5)
+          )
+          .sort((a, b) => b.humanSc - a.humanSc);
+        if (helpful.length > 0) {
+          const top = helpful.slice(0, Math.min(3, helpful.length));
+          return top[Math.floor(Math.random() * top.length)].cd;
+        }
+      }
 
       const winCands = scored.filter(x => x.sc >= 9.5);
       if (winCands.length > 0) {
