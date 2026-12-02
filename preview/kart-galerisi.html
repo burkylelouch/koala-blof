@@ -820,7 +820,7 @@
       tr: {
         docTitle: "🐨 Koala Blöf — Kurallar & Kartlar",
         headerTitle: "🐨 Koala Blöf — Kurallar",
-        headerSubPrefix: "3–6 Kişilik Ters Kural Masa Oyunu • 5 Kahraman + 69 Kartlık Deste (23 Benzersiz Kart) • ",
+        headerSubPrefix: "3–6 Kişilik Ters Kural Masa Oyunu • 7 Kahraman + 77 Kartlık Deste (27 Benzersiz Kart) • ",
         playLink: "🎮 3D Oyunu Oyna →",
         themeDark: "🌙 Koyu Mod",
         themeLight: "☀️ Açık Mod",
@@ -830,9 +830,9 @@
         tabsAria: "Sayfa Bölümleri",
         tabRules: "📖 Kurallar",
         tabCards: "🃏 Kartlar",
-        secHeroes: "🦸 Kahramanlar (5 Benzersiz Koala)",
-        secActions: "⚔️ Hamle Kartları (15 Benzersiz Kart • 45 Adet)",
-        secStatuses: "🛡️ Durum Kartları (8 Benzersiz Kart • 24 Adet)",
+        secHeroes: "🦸 Kahramanlar (7 Benzersiz Koala)",
+        secActions: "⚔️ Hamle Kartları (17 Benzersiz Kart • 49 Adet)",
+        secStatuses: "🛡️ Durum Kartları (10 Benzersiz Kart • 28 Adet)",
         effectLabel: "Etki",
         openLabel: "Açık (Güçlü)",
         hiddenLabel: "Gizli (Zayıf)",
@@ -845,7 +845,7 @@
       en: {
         docTitle: "🐨 Koala Bluff — Rules & Cards",
         headerTitle: "🐨 Koala Bluff — Rules",
-        headerSubPrefix: "3–6 Player Reverse-Rule Tabletop Game • 5 Heroes + 69-Card Deck (23 Unique Cards) • ",
+        headerSubPrefix: "3–6 Player Reverse-Rule Tabletop Game • 7 Heroes + 77-Card Deck (27 Unique Cards) • ",
         playLink: "🎮 Play 3D Game →",
         themeDark: "🌙 Dark Mode",
         themeLight: "☀️ Light Mode",
@@ -855,9 +855,9 @@
         tabsAria: "Page Sections",
         tabRules: "📖 Rules",
         tabCards: "🃏 Cards",
-        secHeroes: "🦸 Heroes (5 Unique Koalas)",
-        secActions: "⚔️ Action Cards (15 Unique • 45 Total)",
-        secStatuses: "🛡️ Status Cards (8 Unique • 24 Total)",
+        secHeroes: "🦸 Heroes (7 Unique Koalas)",
+        secActions: "⚔️ Action Cards (17 Unique • 49 Total)",
+        secStatuses: "🛡️ Status Cards (10 Unique • 28 Total)",
         effectLabel: "Effect",
         openLabel: "Open (Strong)",
         hiddenLabel: "Hidden (Weak)",
@@ -897,13 +897,13 @@
           name: "İllüzyonist",
           title: "Blöf Sihirbazı",
           limit: "Elde 2",
-          desc: "Hedefsiz 6 durum kartından rastgele 2 olasılık görürsün; ikisinden biri gerçek olan gizli kartı durum hakkı harcamadan boş bir slota koyarsın (hangisi gerçek, sen bile bilmezsin!)."
+          desc: "Hedefsiz 7 durum kartından rastgele 2 olasılık görürsün; ikisinden biri gerçek olan gizli kartı durum hakkı harcamadan boş bir slota koyarsın (hangisi gerçek, sen bile bilmezsin!)."
         },
         en: {
           name: "Illusionist",
           title: "Bluff Magician",
           limit: "2/Round",
-          desc: "See 2 random possibilities from the 6 targetless status cards; place the hidden card (1 of the 2 is real!) onto any empty slot for free."
+          desc: "See 2 random possibilities from the 7 targetless status cards; place the hidden card (1 of the 2 is real!) onto any empty slot for free."
         }
       },
       {
@@ -932,14 +932,14 @@
         tr: {
           name: "İstifçi",
           title: "Kart Koleksiyoncusu",
-          limit: "Pasif",
-          desc: "El limitin 5 yerine 6 olur. Turunda Durum veya Hamle hakkından en az birini kullanmazsan tur sonunda +1 kart çekersin."
+          limit: "Pasif (Elde 2)",
+          desc: "El limitin 5 yerine 6 olur. Turunda Durum veya Hamle hakkından en az birini kullanmazsan tur sonunda +1 kart çekersin (elde en fazla 2 kez)."
         },
         en: {
           name: "Hoarder",
           title: "Card Collector",
-          limit: "Passive",
-          desc: "Your hand limit increases from 5 to 6. If you leave at least one play right (Status or Action) unused, draw +1 extra card at end of turn."
+          limit: "Passive (2/Round)",
+          desc: "Hand limit is 6 instead of 5. If you skip playing a Status or Action card, draw +1 card at end of turn (max 2 per round)."
         }
       },
       {
@@ -959,87 +959,133 @@
           limit: "1/Round",
           desc: "Heal yourself for +1 HP to gain +1 extra Action card play this turn."
         }
+      },
+      {
+        id: "copcu",
+        kind: "active",
+        accent: "#E69F56",
+        icon: "♻️",
+        tr: {
+          name: "Çöpçü",
+          title: "Hurdacı",
+          limit: "Elde 1",
+          desc: "Çöp yığınındaki son 3 karttan 1'ini elinden kart atmadan direkt eline alırsın."
+        },
+        en: {
+          name: "Scavenger",
+          title: "Scrap Picker",
+          limit: "1/Round",
+          desc: "Take 1 of the last 3 cards in the discard pile directly into your hand without discarding."
+        }
+      },
+      {
+        id: "diplomat",
+        kind: "active",
+        accent: "#7AA6F7",
+        icon: "🤝",
+        tr: {
+          name: "Diplomat",
+          title: "Arabulucu",
+          limit: "Elde 1",
+          desc: "Hamle hakkı harcamadan masadaki iki oyuncunun durum slotlarını yer değiştirirsin."
+        },
+        en: {
+          name: "Diplomat",
+          title: "Mediator",
+          limit: "1/Round",
+          desc: "Swap any two players' status slots without spending an action."
+        }
       }
     ];
 
     const cards = [
       {
-        id: "hasar", group: "action", count: 4, accent: "#FF6B5B", img: "../assets/cards/hasar.jpg",
+        id: "hasar", group: "action", count: 4, accent: "#FF6B5B", img: "/assets/cards/hasar.jpg",
         tr: { name: "Hasar", type: "Hamle", desc: "Başka bir oyuncuya 2 hasar verir." },
         en: { name: "Strike", type: "Action", desc: "Deals 2 damage to another player." }
       },
       {
-        id: "cifte_hasar", group: "action", count: 2, accent: "#FF6B5B", img: "../assets/cards/cifte_hasar.jpg",
+        id: "cifte_hasar", group: "action", count: 2, accent: "#FF6B5B", img: "/assets/cards/cifte_hasar.jpg",
         tr: { name: "Çifte Hasar", type: "Hamle", desc: "Başka bir oyuncuya 3 hasar verir." },
         en: { name: "Double Strike", type: "Action", desc: "Deals 3 damage to another player." }
       },
       {
-        id: "toplu_hasar", group: "action", count: 3, accent: "#FF6B5B", img: "../assets/cards/toplu_hasar.jpg",
+        id: "toplu_hasar", group: "action", count: 3, accent: "#FF6B5B", img: "/assets/cards/toplu_hasar.jpg",
         tr: { name: "Toplu Hasar", type: "Hamle", desc: "Oynayan dahil herkes 1 hasar alır." },
         en: { name: "Mass Strike", type: "Action", desc: "Everyone including you takes 1 damage." }
       },
       {
-        id: "sifa", group: "action", count: 3, accent: "#4FD1A5", img: "../assets/cards/sifa.jpg",
+        id: "sifa", group: "action", count: 3, accent: "#4FD1A5", img: "/assets/cards/sifa.jpg",
         tr: { name: "Şifa", type: "Hamle", desc: "Seçtiğin oyuncuya +1 can verir (en fazla 4 can)." },
         en: { name: "Heal", type: "Action", desc: "Gives +1 HP to target player (max 4 HP)." }
       },
       {
-        id: "kart_cek", group: "action", count: 5, accent: "#FFD15C", img: "../assets/cards/kart_cek.jpg",
+        id: "kart_cek", group: "action", count: 5, accent: "#FFD15C", img: "/assets/cards/kart_cek.jpg",
         tr: { name: "Kart Çek", type: "Hamle", desc: "Desteden 2 kart çekersin." },
         en: { name: "Draw Cards", type: "Action", desc: "Draw 2 cards from the deck." }
       },
       {
-        id: "yerine_cek", group: "action", count: 3, accent: "#4FD1A5", img: "../assets/cards/yerine_cek.jpg",
+        id: "yerine_cek", group: "action", count: 3, accent: "#4FD1A5", img: "/assets/cards/yerine_cek.jpg",
         tr: { name: "Yerine Çek", type: "Hamle", desc: "Tepki: Hasarı iptal eder, hedef oyuncu yerine 2 kart çeker." },
         en: { name: "Draw Instead", type: "Action", desc: "Reaction: Cancels damage; target draws 2 cards instead." }
       },
       {
-        id: "ac", group: "action", count: 3, accent: "#A87FFB", img: "../assets/cards/ac.jpg",
+        id: "ac", group: "action", count: 3, accent: "#A87FFB", img: "/assets/cards/ac.jpg",
         tr: { name: "Aç", type: "Hamle", desc: "Seçtiğin gizli durum kartını açığa çıkarır (zayıf etkisinde kalır)." },
         en: { name: "Reveal", type: "Action", desc: "Reveals a hidden status card (stays in weak effect)." }
       },
       {
-        id: "yok_et", group: "action", count: 4, accent: "#A87FFB", img: "../assets/cards/yok_et.jpg",
+        id: "yok_et", group: "action", count: 4, accent: "#A87FFB", img: "/assets/cards/yok_et.jpg",
         tr: { name: "Yok Et", type: "Hamle", desc: "Seçtiğin bir durum kartını çöpe atar." },
         en: { name: "Destroy", type: "Action", desc: "Discards a status card on the table." }
       },
       {
-        id: "takas", group: "action", count: 5, accent: "#A87FFB", img: "../assets/cards/takas.jpg",
+        id: "takas", group: "action", count: 5, accent: "#A87FFB", img: "/assets/cards/takas.jpg",
         tr: { name: "Takas", type: "Hamle", desc: "Masadaki iki oyuncunun durum kartlarını yer değiştirir." },
         en: { name: "Swap", type: "Action", desc: "Swaps two players' status cards." }
       },
       {
-        id: "bak", group: "action", count: 2, accent: "#FFD15C", img: "../assets/cards/bak.jpg",
+        id: "bak", group: "action", count: 2, accent: "#FFD15C", img: "/assets/cards/bak.jpg",
         tr: { name: "Bak", type: "Hamle", desc: "Bir gizli durum kartına yalnızca sen bakarsın." },
         en: { name: "Peek", type: "Action", desc: "Secretly look at a hidden status card." }
       },
       {
-        id: "hirsiz", group: "action", count: 2, accent: "#FFD15C", img: "../assets/cards/hirsiz.jpg",
+        id: "hirsiz", group: "action", count: 2, accent: "#FFD15C", img: "/assets/cards/hirsiz.jpg",
         tr: { name: "Hırsız", type: "Hamle", desc: "Seçtiğin rakibin elinden rastgele 1 kart çalarsın." },
         en: { name: "Thief", type: "Action", desc: "Steal 1 random card from an opponent's hand." }
       },
       {
-        id: "kaydir", group: "action", count: 2, accent: "#A87FFB", img: "../assets/cards/kaydir.jpg",
+        id: "kaydir", group: "action", count: 2, accent: "#A87FFB", img: "/assets/cards/kaydir.jpg",
         tr: { name: "Kaydır", type: "Hamle", desc: "Masadaki tüm durum kartları saat yönünde 1 kişi kayar." },
         en: { name: "Shift", type: "Action", desc: "All status cards shift 1 seat clockwise." }
       },
       {
-        id: "sustur", group: "action", count: 3, accent: "#A87FFB", img: "../assets/cards/sustur.jpg",
+        id: "sustur", group: "action", count: 3, accent: "#A87FFB", img: "/assets/cards/sustur.jpg",
         tr: { name: "Sustur", type: "Hamle", desc: "Seçtiğin bir durum kartını 1 tam tur boyunca devre dışı bırakır." },
         en: { name: "Silence", type: "Action", desc: "Disables a status card for 1 full round." }
       },
       {
-        id: "kaotik_donusum", group: "action", count: 2, accent: "#B38CF7", img: "", icon: "🌀",
-        tr: { name: "Kaotik Dönüşüm", type: "Hamle • Yeni", desc: "Masadaki bir durum kartını çöpe atar; desteden çıkan ilk durum kartını aynı slota gizli olarak koyar." },
-        en: { name: "Chaotic Shift", type: "Action • New", desc: "Discards a status card; places the top status card from deck face-down in its slot." }
+        id: "kaotik_donusum", group: "action", count: 2, accent: "#B38CF7", img: "/assets/cards/kaotik_donusum.jpg", icon: "🌀",
+        tr: { name: "Kaotik Dönüşüm", type: "Hamle", desc: "Masadaki bir durum kartını çöpe atar; desteden çıkan ilk durum kartını aynı slota gizli olarak koyar." },
+        en: { name: "Chaotic Shift", type: "Action", desc: "Discards a status card; places the top status card from deck face-down in its slot." }
       },
       {
-        id: "kopyala", group: "action", count: 2, accent: "#FFD15C", img: "", icon: "🪞",
-        tr: { name: "Kopyala", type: "Hamle • Yeni", desc: "Çöp yığınındaki en son oynanan Hamle Kartının etkisini aynen kopyalar." },
-        en: { name: "Copycat", type: "Action • New", desc: "Copies the effect of the last played Action card in the discard pile." }
+        id: "kopyala", group: "action", count: 2, accent: "#FFD15C", img: "/assets/cards/kopyala.jpg", icon: "🪞",
+        tr: { name: "Kopyala", type: "Hamle", desc: "Çöp yığınındaki en son oynanan Hamle Kartının etkisini aynen kopyalar." },
+        en: { name: "Copycat", type: "Action", desc: "Copies the effect of the last played Action card in the discard pile." }
       },
       {
-        id: "fedai", group: "status", count: 3, accent: "#56B4E9", img: "../assets/cards/fedai.jpg",
+        id: "sorgu", group: "action", count: 2, accent: "#FFD15C", img: "/assets/cards/sorgu.jpg", icon: "🕵️",
+        tr: { name: "Sorgu", type: "Hamle • Yeni", desc: "Bir gizli durum kartının türünü tahmin et. Doğruysa kart yok olur ve sahibi +1 can alır; yanlışsa sen +1 can alırsın." },
+        en: { name: "Interrogate", type: "Action • New", desc: "Guess a hidden status card's type. If right, it is destroyed and its owner gains +1 HP; if wrong, you gain +1 HP." }
+      },
+      {
+        id: "kiskirt", group: "action", count: 2, accent: "#FF6B5B", img: "/assets/cards/kiskirt.jpg", icon: "🫵",
+        tr: { name: "Kışkırt", type: "Hamle • Yeni", desc: "Seçtiğin rakip ya sana 1 hasar verir ya da elinden 2 kart atar (elinde 2 kart yoksa hasar vermek zorundadır)." },
+        en: { name: "Provoke", type: "Action • New", desc: "Target opponent either deals 1 damage to you or discards 2 cards (must deal 1 damage if under 2 cards)." }
+      },
+      {
+        id: "fedai", group: "status", count: 3, accent: "#56B4E9", img: "/assets/cards/fedai.jpg",
         tr: {
           name: "Fedai", type: "Durum",
           open: "Seçtiğin oyuncu ölecekse, kaç canın olursa olsun onun yerine sen ölürsün (sen kazanırsın).",
@@ -1052,7 +1098,7 @@
         }
       },
       {
-        id: "kefil", group: "status", count: 3, accent: "#56B4E9", img: "../assets/cards/kefil.jpg",
+        id: "kefil", group: "status", count: 3, accent: "#56B4E9", img: "/assets/cards/kefil.jpg",
         tr: {
           name: "Kefil", type: "Durum",
           open: "Seçtiğin oyuncunun alacağı bir sonraki hasarı +1 ekstra hasarla sen alırsın (tek seferlik).",
@@ -1065,7 +1111,7 @@
         }
       },
       {
-        id: "saatli_bomba", group: "status", count: 3, accent: "#56B4E9", img: "../assets/cards/saatli_bomba.jpg",
+        id: "saatli_bomba", group: "status", count: 3, accent: "#56B4E9", img: "/assets/cards/saatli_bomba.jpg",
         tr: {
           name: "Saatli Bomba", type: "Durum",
           open: "2 tur sonra patlar, sahibine 4 hasar (anında ölüm) verir.",
@@ -1078,7 +1124,7 @@
         }
       },
       {
-        id: "paratoner", group: "status", count: 3, accent: "#56B4E9", img: "../assets/cards/paratoner.jpg",
+        id: "paratoner", group: "status", count: 3, accent: "#56B4E9", img: "/assets/cards/paratoner.jpg",
         tr: {
           name: "Paratoner", type: "Durum",
           open: "Masada herhangi birine oynanan bir sonraki tekil hasar +1 ekstra hasarla sana yönlenir (tek seferlik).",
@@ -1091,7 +1137,7 @@
         }
       },
       {
-        id: "tuzak", group: "status", count: 3, accent: "#56B4E9", img: "../assets/cards/tuzak.jpg",
+        id: "tuzak", group: "status", count: 3, accent: "#56B4E9", img: "/assets/cards/tuzak.jpg",
         tr: {
           name: "Tuzak", type: "Durum",
           open: "Sahibine atılan tekil hasar saldırgana geri döner ve Tuzak sahibi +1 can kazanır (tek seferlik).",
@@ -1104,7 +1150,7 @@
         }
       },
       {
-        id: "kalkan_duvari", group: "status", count: 3, accent: "#56B4E9", img: "../assets/cards/kalkan_duvari.jpg",
+        id: "kalkan_duvari", group: "status", count: 3, accent: "#56B4E9", img: "/assets/cards/kalkan_duvari.jpg",
         tr: {
           name: "Kalkan Duvarı", type: "Durum",
           open: "Sahibine gelecek 2 ayrı hasar olayını engeller.",
@@ -1117,7 +1163,7 @@
         }
       },
       {
-        id: "sahte", group: "status", count: 4, accent: "#D9D4C7", img: "../assets/cards/sahte.jpg",
+        id: "sahte", group: "status", count: 4, accent: "#D9D4C7", img: "/assets/cards/sahte.jpg",
         tr: {
           name: "Sahte (Blöf)", type: "Durum • Boş",
           hidden: "Hiçbir etkisi yoktur; blöf yapmak ve slot işgal etmek için kullanılır. (Açık oynanmaz — koala yok!)"
@@ -1128,16 +1174,42 @@
         }
       },
       {
-        id: "vadeli_cekim", group: "status", count: 2, accent: "#56B4E9", img: "", icon: "⏳",
+        id: "vadeli_cekim", group: "status", count: 2, accent: "#56B4E9", img: "/assets/cards/vadeli_cekim.jpg", icon: "⏳",
         tr: {
-          name: "Vadeli Çekim", type: "Durum • Yeni",
+          name: "Vadeli Çekim", type: "Durum",
           open: "1 tur sonra açılıp çöpe gider, sahibine 3 kart çektirir.",
           hidden: "1 tur sonra açılıp çöpe gider, sahibine 2 kart çektirir."
         },
         en: {
-          name: "Delayed Draw", type: "Status • New",
+          name: "Delayed Draw", type: "Status",
           open: "Triggers next turn and draws 3 cards.",
           hidden: "Triggers next turn and draws 2 cards."
+        }
+      },
+      {
+        id: "ikiz", group: "status", count: 2, accent: "#56B4E9", img: "/assets/cards/ikiz.jpg", icon: "🔗",
+        tr: {
+          name: "İkiz", type: "Durum • Yeni",
+          open: "Seçtiğin hedef hasar aldığında sen de aynı miktarda hasar alırsın (tek seferlik).",
+          hidden: "Seçtiğin hedef hasar aldığında sen 1 hasar alırsın (tek seferlik)."
+        },
+        en: {
+          name: "Blood Link", type: "Status • New",
+          open: "When chosen target takes damage, you also take the same amount (one-time).",
+          hidden: "When chosen target takes damage, you take 1 damage (one-time)."
+        }
+      },
+      {
+        id: "bumerang", group: "status", count: 2, accent: "#56B4E9", img: "/assets/cards/bumerang.jpg", icon: "🪃",
+        tr: {
+          name: "Bumerang", type: "Durum • Yeni",
+          open: "Bir saldırı kartı oynadığında kendine 2 hasar alırsın; Şifa oynarsan kendine de +1 can alırsın (tek seferlik).",
+          hidden: "Bir saldırı kartı oynadığında kendine 1 hasar alırsın (tek seferlik)."
+        },
+        en: {
+          name: "Boomerang", type: "Status • New",
+          open: "Playing an attack card deals 2 damage to you; playing Heal also heals you +1 HP (one-time).",
+          hidden: "Playing an attack card deals 1 damage to you (one-time)."
         }
       }
     ];
@@ -1276,9 +1348,9 @@
                     <p>The discard pile reshuffles and <strong>everyone at the table takes 1 damage!</strong></p>
                   </article>
                   <article class="rule-card" style="--accent: #ffd15c;">
-                    <h3>🦸 Heroes</h3>
+                    <h3>🦸 Heroes (7)</h3>
                     <p>At round start, each player picks 1 of 2 random heroes (can be toggled on or off in settings).</p>
-                    <p class="hero-ref-row">${heroRef("koruyucu")} ${heroRef("illuzyonist")} ${heroRef("dilekci")} ${heroRef("istifci")} ${heroRef("doktor")}</p>
+                    <p class="hero-ref-row">${heroRef("koruyucu")} ${heroRef("illuzyonist")} ${heroRef("dilekci")} ${heroRef("istifci")} ${heroRef("doktor")} ${heroRef("copcu")} ${heroRef("diplomat")}</p>
                   </article>
                 </div>
               </div>
@@ -1353,6 +1425,13 @@
                     <span>— If nothing blocks it, HP drops; <strong>the first player to reach 0 HP wins!</strong></span>
                   </div>
                 </li>
+                <li class="priority-item" style="--step-color: #e64980;">
+                  <div class="priority-rail"><span class="priority-num">10</span><span class="priority-connector"></span></div>
+                  <div class="priority-content">
+                    <span class="priority-name">${cardRef("ikiz")}</span>
+                    <span>— Triggers right after the linked target loses HP: deals the <strong>same damage</strong> (Open) or <strong>1 damage</strong> (Hidden) to the ${cardRef("ikiz")} owner as a follow-up hit.</span>
+                  </div>
+                </li>
               </ol>
             </article>
 
@@ -1404,6 +1483,24 @@
                   </li>
                   <li>
                     You can discard an unwanted status card from your own slot by spending your <strong>Status play</strong> for that turn.
+                  </li>
+                </ul>
+              </article>
+
+              <article class="rule-card faq-card span-2" style="--accent: #e69f56;">
+                <h3>✨ 7. Special Card Interactions (${cardRef("ikiz")}, ${cardRef("bumerang")}, ${cardRef("sorgu")}, ${cardRef("kiskirt")})</h3>
+                <ul class="faq-list">
+                  <li>
+                    ${cardRef("bumerang")}: When armed, playing ${cardRef("hasar")}, ${cardRef("cifte_hasar")}, or ${cardRef("toplu_hasar")} recoils <strong>2 damage</strong> (Open) or <strong>1 damage</strong> (Hidden) onto you; playing ${cardRef("sifa")} while Open also heals you <strong>+1 HP</strong>.
+                  </li>
+                  <li>
+                    ${cardRef("ikiz")}: Keeps its linked target even if moved via ${cardRef("takas")} or ${cardRef("kaydir")}; triggers once when that target actually loses HP.
+                  </li>
+                  <li>
+                    ${cardRef("sorgu")}: Targets hidden status cards only. Correct guess destroys the card and heals its owner <strong>+1 HP</strong>; wrong guess leaves the card intact and heals <strong>you +1 HP</strong>.
+                  </li>
+                  <li>
+                    ${cardRef("kiskirt")}: Chosen opponent must either deal <strong>1 damage to you</strong> or discard <strong>2 cards</strong> (if they hold fewer than 2 cards, they must deal 1 damage).
                   </li>
                 </ul>
               </article>
@@ -1479,9 +1576,9 @@
                   <p>Çöp yığını yeniden karıştırılır ve <strong>masadaki herkes 1 hasar alır!</strong></p>
                 </article>
                 <article class="rule-card" style="--accent: #ffd15c;">
-                  <h3>🦸 Kahramanlar</h3>
+                  <h3>🦸 Kahramanlar (7)</h3>
                   <p>El başında her oyuncuya 2 rastgele kahramandan 1'ini seçme hakkı verilir (isteğe bağlı açılıp kapatılabilir).</p>
-                  <p class="hero-ref-row">${heroRef("koruyucu")} ${heroRef("illuzyonist")} ${heroRef("dilekci")} ${heroRef("istifci")} ${heroRef("doktor")}</p>
+                  <p class="hero-ref-row">${heroRef("koruyucu")} ${heroRef("illuzyonist")} ${heroRef("dilekci")} ${heroRef("istifci")} ${heroRef("doktor")} ${heroRef("copcu")} ${heroRef("diplomat")}</p>
                 </article>
               </div>
             </div>
@@ -1556,6 +1653,13 @@
                   <span>— Hiçbiri engellemezse can düşer; <strong>0 cana düşen kazanır!</strong></span>
                 </div>
               </li>
+              <li class="priority-item" style="--step-color: #e64980;">
+                <div class="priority-rail"><span class="priority-num">10</span><span class="priority-connector"></span></div>
+                <div class="priority-content">
+                  <span class="priority-name">${cardRef("ikiz")}</span>
+                  <span>— Bağlı hedef hasar aldıktan hemen sonra tetiklenir: ${cardRef("ikiz")} sahibine <strong>aynı miktarda</strong> (Açık) veya <strong>1 hasar</strong> (Gizli) yansıtır.</span>
+                </div>
+              </li>
             </ol>
           </article>
 
@@ -1607,6 +1711,24 @@
                 </li>
                 <li>
                   Kendi önündeki istenmeyen bir durum kartını, o turdaki <strong>Durum hakkını</strong> kullanarak çöpe atabilirsin.
+                </li>
+              </ul>
+            </article>
+
+            <article class="rule-card faq-card span-2" style="--accent: #e69f56;">
+              <h3>✨ 7. Yeni Kart Etkileşimleri (${cardRef("ikiz")}, ${cardRef("bumerang")}, ${cardRef("sorgu")}, ${cardRef("kiskirt")})</h3>
+              <ul class="faq-list">
+                <li>
+                  ${cardRef("bumerang")}: Hazır durumdayken ${cardRef("hasar")}, ${cardRef("cifte_hasar")} veya ${cardRef("toplu_hasar")} oynadığında kendine <strong>2 hasar</strong> (Açık) ya da <strong>1 hasar</strong> (Gizli) geri teper; Açık ${cardRef("bumerang")} varken ${cardRef("sifa")} oynarsan kendine de <strong>+1 can</strong> gelir.
+                </li>
+                <li>
+                  ${cardRef("ikiz")}: ${cardRef("takas")} veya ${cardRef("kaydir")} ile el değiştirse bile seçili hedefini korur; hedef gerçekten can kaybettiğinde tek seferlik tetiklenir.
+                </li>
+                <li>
+                  ${cardRef("sorgu")}: Yalnızca gizli durum kartlarına oynanır. Doğru tahminde kart yok olur ve sahibi <strong>+1 can</strong> alır; yanlış tahminde kart kalır ve <strong>sen +1 can</strong> alırsın.
+                </li>
+                <li>
+                  ${cardRef("kiskirt")}: Seçtiğin rakip ya sana <strong>1 hasar verir</strong> ya da elinden <strong>2 kart atar</strong> (elinde 2'den az kart varsa hasar vermek zorundadır).
                 </li>
               </ul>
             </article>
