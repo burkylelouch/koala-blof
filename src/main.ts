@@ -10,12 +10,26 @@ import type {
   CardId,
   GameConfig,
   HeroId,
+  PendingProvokeView,
   PendingReactView,
   RoomStateView,
   SlotView,
   UiMode,
   VisualEvent,
 } from "./types";
+
+const STATUS_CARD_IDS: CardId[] = [
+  "fedai",
+  "kefil",
+  "ikiz",
+  "bumerang",
+  "saatli_bomba",
+  "paratoner",
+  "tuzak",
+  "kalkan_duvari",
+  "sahte",
+  "vadeli_cekim",
+];
 
 (() => {
   const theme =
@@ -50,6 +64,9 @@ class KoalaGameApp {
   private winnerShownKey: string | null = null;
   private heroPickShownKey: string | null = null;
   private discoverShownKey: string | null = null;
+  private scavengeShownKey: string | null = null;
+  private provokeShownKey: string | null = null;
+  private sorguShownKey: string | null = null;
   private illusionBannerKey = "";
 
   private seatBadgeEls = new Map<number, HTMLElement>();
@@ -64,6 +81,7 @@ class KoalaGameApp {
   private timerRemaining = 35;
   private timerAutoEndedKey = "";
   private reactTimerInterval: number | null = null;
+  private provokeTimerInterval: number | null = null;
   private soloPaused = false;
   private fbAutoCloseTimer: number | null = null;
   private fbSending = false;
@@ -127,10 +145,17 @@ class KoalaGameApp {
     this.reactShownKey = null;
     this.heroPickShownKey = null;
     this.discoverShownKey = null;
+    this.scavengeShownKey = null;
+    this.provokeShownKey = null;
+    this.sorguShownKey = null;
     this.illusionBannerKey = "";
+    this.clearProvokeTimer();
     this.closeModal();
     $("hero-pick-backdrop").classList.remove("open");
     $("discover-backdrop").classList.remove("open");
+    $("sorgu-modal").classList.remove("open");
+    $("provoke-modal").classList.remove("open");
+    $("scavenge-modal").classList.remove("open");
     $("illusion-banner").classList.add("hidden");
     this.clearSeatOverlays();
     $("last-played-dock").innerHTML = "";
@@ -378,8 +403,15 @@ class KoalaGameApp {
     this.mode = next;
     this.uiMode = null;
     this.reactShownKey = null;
+    this.scavengeShownKey = null;
+    this.provokeShownKey = null;
+    this.sorguShownKey = null;
     this.illusionBannerKey = "";
+    this.clearProvokeTimer();
     $("illusion-banner").classList.add("hidden");
+    $("sorgu-modal").classList.remove("open");
+    $("provoke-modal").classList.remove("open");
+    $("scavenge-modal").classList.remove("open");
     this.closeModal();
     $("btn-mode-solo").classList.toggle("active", next === "solo");
     $("btn-mode-online").classList.toggle("active", next === "online");
@@ -432,12 +464,15 @@ class KoalaGameApp {
     const ht = getHeroText(hid);
     const box = $("hero-hover-preview");
     if (!h || !box) return;
-    const statusText =
-      h.kind === "passive"
-        ? t("passiveSkill")
-        : charges > 0
-        ? `${t("chargesLeft")}: ${charges}`
-        : t("noCharges");
+    const isIstifci = hid === "istifci";
+    const maxPassive = isIstifci ? (h.maxCharges > 0 ? h.maxCharges : 2) : 0;
+    const statusText = isIstifci
+      ? `${t("passiveTag")} · ${charges}/${maxPassive}`
+      : h.kind === "passive"
+      ? t("passiveSkill")
+      : charges > 0
+      ? `${t("chargesLeft")}: ${charges}`
+      : t("noCharges");
     box.style.setProperty("--hero-accent", h.color);
     box.innerHTML = `
       <div class="hero-hover-inner">
@@ -479,6 +514,8 @@ class KoalaGameApp {
       return g.seats.some((s) => s.slot !== null);
     if (cid === "sustur") return g.seats.some((s) => s.slot && !s.slot.muted);
     if (cid === "hirsiz") return g.seats.some((s) => s.seat !== g.mySeat && s.handCount > 0);
+    if (cid === "sorgu") return g.seats.some((s) => s.slot !== null && !s.slot.visible);
+    if (cid === "kiskirt") return g.n > 1 && g.seats.some((s) => s.seat !== g.mySeat);
     if (cid === "kopyala") {
       if (!g.lastActionDiscard) return false;
       return this.canPlayActionId(g.lastActionDiscard);
@@ -496,6 +533,9 @@ class KoalaGameApp {
       g.heroPickPhase ||
       g.pendingDiscover ||
       g.pendingIllusion ||
+      g.pendingScavenge ||
+      g.pendingProvoke ||
+      g.pendingReact ||
       g.cur !== g.mySeat
     ) {
       return false;
@@ -529,6 +569,10 @@ class KoalaGameApp {
       $("bottom-dock").classList.add("hidden");
       $("prompt-wrap").classList.add("hidden");
       $("illusion-banner").classList.add("hidden");
+      $("sorgu-modal").classList.remove("open");
+      $("provoke-modal").classList.remove("open");
+      $("scavenge-modal").classList.remove("open");
+      this.clearProvokeTimer();
       this.illusionBannerKey = "";
       $("view-landing").classList.toggle("hidden", st.phase !== "landing");
       $("view-lobby").classList.toggle("hidden", st.phase !== "lobby");
@@ -649,7 +693,9 @@ class KoalaGameApp {
       if (s.seat !== me) {
         const sel = Boolean(this.uiMode && "valid" in this.uiMode && this.uiMode.valid.includes(s.seat));
         const picked = Boolean(
-          this.uiMode && this.uiMode.type === "action_target" && this.uiMode.picked.includes(s.seat)
+          this.uiMode &&
+            (this.uiMode.type === "action_target" || this.uiMode.type === "hero_diplomat_swap") &&
+            this.uiMode.picked.includes(s.seat)
         );
         const badge = document.createElement("div");
         badge.className =
@@ -661,8 +707,14 @@ class KoalaGameApp {
         const heroText = s.heroId ? getHeroText(s.heroId) : null;
         const heroPills: string[] = [];
         if (heroDef && heroText) {
+          const istifciChargeHtml =
+            s.heroId === "istifci"
+              ? `<span class="seat-hero-charge">${s.heroCharges}/${
+                  heroDef.maxCharges > 0 ? heroDef.maxCharges : 2
+                }</span>`
+              : "";
           heroPills.push(
-            `<span class="seat-hero-pill" style="--hero-accent:${heroDef.color}" title="${escapeHtml(heroText.name)} — ${escapeHtml(heroText.title)}">${heroDef.icon} ${escapeHtml(heroText.name)}</span>`
+            `<span class="seat-hero-pill" style="--hero-accent:${heroDef.color}" title="${escapeHtml(heroText.name)} — ${escapeHtml(heroText.title)}">${heroDef.icon} ${escapeHtml(heroText.name)}${istifciChargeHtml}</span>`
           );
         }
         if (s.hasHiddenBarrier) {
@@ -759,11 +811,17 @@ class KoalaGameApp {
     // Bottom active player bar
     const myS = g.seats[me];
     const mySel = Boolean(this.uiMode && "valid" in this.uiMode && this.uiMode.valid.includes(me));
+    const myPicked = Boolean(
+      this.uiMode &&
+        (this.uiMode.type === "action_target" || this.uiMode.type === "hero_diplomat_swap") &&
+        this.uiMode.picked.includes(me)
+    );
     const playerBar = document.querySelector(".player-bar") as HTMLElement;
     playerBar.className =
       "player-bar" +
       (g.cur === me && g.winner === null ? " active-turn" : "") +
-      (mySel ? " selectable" : "");
+      (mySel ? " selectable" : "") +
+      (myPicked ? " selected-swap" : "");
     playerBar.onclick = mySel ? () => this.onSeatClick(me) : null;
 
     if (myS) {
@@ -819,6 +877,9 @@ class KoalaGameApp {
         !g.heroPickPhase &&
         !g.pendingDiscover &&
         !g.pendingIllusion &&
+        !g.pendingScavenge &&
+        !g.pendingProvoke &&
+        !g.pendingReact &&
         !g.awaitingDiscard &&
         g.winner === null &&
         !this.uiMode;
@@ -846,8 +907,14 @@ class KoalaGameApp {
         heroBtn.style.setProperty("--hero-accent", h.color);
         heroBtn.title = `${ht.name} — ${ht.title}: ${ht.desc}`;
 
-        const statusText = h.kind === "passive" ? t("passiveTag") : String(myS.heroCharges);
-        heroBtn.textContent = `${h.icon} ${ht.name} (${statusText})`;
+        const isIstifci = h.id === "istifci";
+        const maxPassive = isIstifci ? (h.maxCharges > 0 ? h.maxCharges : 2) : 0;
+        const statusText = isIstifci
+          ? `${t("passiveTag")} · ${myS.heroCharges}/${maxPassive}`
+          : h.kind === "passive"
+          ? t("passiveTag")
+          : String(myS.heroCharges);
+        heroBtn.innerHTML = `<span>${h.icon} ${escapeHtml(ht.name)}</span><span class="hero-charge-pill">${escapeHtml(statusText)}</span>`;
 
         const baseTurnReady =
           g.cur === me &&
@@ -856,6 +923,8 @@ class KoalaGameApp {
           !g.heroPickPhase &&
           !g.pendingDiscover &&
           !g.pendingIllusion &&
+          !g.pendingScavenge &&
+          !g.pendingProvoke &&
           !g.awaitingDiscard &&
           !g.pendingReact;
 
@@ -868,23 +937,36 @@ class KoalaGameApp {
           canUseSkill = baseTurnReady && myS.heroCharges > 0 && g.myHand.length > 0;
         } else if (h.id === "doktor") {
           canUseSkill = baseTurnReady && myS.heroCharges > 0 && myS.hp < st.cfg.maxHp;
+        } else if (h.id === "copcu") {
+          canUseSkill =
+            baseTurnReady && myS.heroCharges > 0 && !myS.heroUsedThisTurn && g.discardCount > 0;
+        } else if (h.id === "diplomat") {
+          canUseSkill =
+            baseTurnReady &&
+            myS.heroCharges > 0 &&
+            !myS.heroUsedThisTurn &&
+            g.seats.some((s) => s.slot !== null);
         }
 
         const isHeroUiActive = Boolean(
           this.uiMode &&
             (this.uiMode.type === "hero_target" ||
               this.uiMode.type === "hero_dilekci_card" ||
-              this.uiMode.type === "hero_illusion_slot")
+              this.uiMode.type === "hero_illusion_slot" ||
+              this.uiMode.type === "hero_diplomat_swap")
         );
         heroBtn.className =
           "btn-hero-skill" +
           (h.kind === "passive" ? " passive" : "") +
           (isHeroUiActive ? " active-mode" : "");
-        heroBtn.disabled = h.kind !== "passive" && !canUseSkill;
-        heroBtn.onclick = (e) => {
-          e.stopPropagation();
-          this.onHeroSkillClick(h.id);
-        };
+        heroBtn.disabled = h.kind === "passive" || !canUseSkill;
+        heroBtn.onclick =
+          h.kind === "passive"
+            ? null
+            : (e) => {
+                e.stopPropagation();
+                this.onHeroSkillClick(h.id);
+              };
       } else {
         heroRow.classList.add("hidden");
         heroBtn.onclick = null;
@@ -899,6 +981,9 @@ class KoalaGameApp {
       !g.heroPickPhase &&
       !g.pendingDiscover &&
       !g.pendingIllusion &&
+      !g.pendingScavenge &&
+      !g.pendingProvoke &&
+      !g.pendingReact &&
       !g.awaitingDiscard &&
       g.winner === null
     );
@@ -906,7 +991,8 @@ class KoalaGameApp {
       "hidden",
       !this.uiMode ||
         this.uiMode.type === "discard" ||
-        this.uiMode.type === "hero_illusion_slot"
+        this.uiMode.type === "hero_illusion_slot" ||
+        this.uiMode.type === "sorgu_guess"
     );
 
     const isHost = st.mode === "solo" || st.myId === st.hostId;
@@ -938,6 +1024,18 @@ class KoalaGameApp {
         );
       } else if (g.pendingIllusion) {
         this.setPrompt(t("illusionWaiting"), true);
+      } else if (g.pendingScavenge) {
+        this.setPrompt(
+          g.pendingScavenge.seat === me ? t("scavengePrompt") : t("scavengeWaiting"),
+          true
+        );
+      } else if (g.pendingProvoke) {
+        this.setPrompt(
+          g.pendingProvoke.forMe
+            ? t("provokePromptMe").replace("{name}", this.displayName(g.pendingProvoke.casterName))
+            : t("provokeWaiting").replace("{name}", this.displayName(g.pendingProvoke.targetName)),
+          true
+        );
       } else if (g.pendingReact) {
         this.setPrompt(
           g.pendingReact.forMe ? t("reactPromptMe") : t("reactWindowWaiting"),
@@ -1062,6 +1160,126 @@ class KoalaGameApp {
     } else {
       discoverBackdrop.classList.remove("open");
       this.discoverShownKey = null;
+    }
+
+    // Çöpçü Scavenge Modal (Pick 1 of up to 3 Discard Cards)
+    const scavengeBackdrop = $("scavenge-modal");
+    if (
+      g.winner === null &&
+      g.pendingScavenge &&
+      g.pendingScavenge.seat === me &&
+      g.pendingScavenge.options.length > 0
+    ) {
+      const scavKey = `${getLang()}_${g.turns}_${g.pendingScavenge.options.join(",")}`;
+      if (this.scavengeShownKey !== scavKey) {
+        this.scavengeShownKey = scavKey;
+        const grid = $("scavenge-grid");
+        grid.innerHTML = "";
+        g.pendingScavenge.options.forEach((cid, idx) => {
+          const d = CARD_DEFS[cid];
+          if (!d) return;
+          const ct = getCardText(cid, st.cfg);
+          const desc = d.group === "status" ? (d.hiddenOnly ? ct.hidden : ct.open) : ct.desc;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "discover-card";
+          btn.style.setProperty("--card-accent", d.color);
+          btn.innerHTML = `
+            <div class="card-inner">
+              <div class="card-banner">
+                <span class="card-title-text">${escapeHtml(ct.name)}</span>
+              </div>
+              <div class="card-art-wrap">
+                ${this.cardArtHtml(d, "card")}
+                <span class="card-type-ribbon">${escapeHtml(ct.ribbon)}</span>
+              </div>
+              <div class="card-desc">${escapeHtml(desc || "")}</div>
+            </div>
+          `;
+          btn.onclick = () => {
+            scavengeBackdrop.classList.remove("open");
+            this.scavengeShownKey = null;
+            void this.sendResolveScavenge(idx);
+          };
+          grid.appendChild(btn);
+        });
+      }
+      scavengeBackdrop.classList.add("open");
+    } else {
+      scavengeBackdrop.classList.remove("open");
+      this.scavengeShownKey = null;
+    }
+
+    // Sorgu Guess Modal (Pick 1 of 10 Status Cards)
+    const sorguBackdrop = $("sorgu-modal");
+    if (this.uiMode?.type === "sorgu_guess" && g.winner === null && g.cur === me) {
+      const sorguMode = this.uiMode;
+      const targetSeatObj = g.seats[sorguMode.targetSeat];
+      if (!targetSeatObj || !targetSeatObj.slot || targetSeatObj.slot.visible) {
+        this.uiMode = null;
+        this.sorguShownKey = null;
+        sorguBackdrop.classList.remove("open");
+      } else {
+        const knownId =
+          targetSeatObj.slot.known && targetSeatObj.slot.id ? targetSeatObj.slot.id : null;
+        const sorguKey = `${getLang()}_${sorguMode.targetSeat}_${sorguMode.copyOf || ""}_${knownId || ""}`;
+        if (this.sorguShownKey !== sorguKey) {
+          this.sorguShownKey = sorguKey;
+          const targetDisp = this.displayName(targetSeatObj.name);
+          $("sorgu-pill").textContent = t("sorguPill");
+          $("sorgu-title").textContent = t("sorguTitle").replace("{name}", targetDisp);
+          $("sorgu-sub").textContent = t("sorguSub");
+          $("btn-sorgu-cancel").textContent = t("cancelBtn");
+          const grid = $("sorgu-grid");
+          grid.innerHTML = "";
+          for (const cid of STATUS_CARD_IDS) {
+            const d = CARD_DEFS[cid];
+            if (!d) continue;
+            const ct = getCardText(cid, st.cfg);
+            const isKnown = knownId === cid;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "sorgu-card-btn" + (isKnown ? " sorgu-known" : "");
+            btn.style.setProperty("--card-accent", d.color);
+            btn.innerHTML = `
+              ${this.cardArtHtml(d, "thumb")}
+              <div class="sorgu-card-body">
+                <div class="sorgu-card-top">
+                  <span class="sorgu-card-name">${d.icon} ${escapeHtml(ct.name)}</span>
+                  ${isKnown ? `<span class="sorgu-known-badge">${escapeHtml(t("sorguKnownBadge"))}</span>` : ""}
+                </div>
+                <div class="sorgu-card-desc">${escapeHtml(ct.hidden)}</div>
+              </div>
+            `;
+            btn.onclick = () => {
+              const playCid: CardId = sorguMode.copyOf ? "kopyala" : "sorgu";
+              const targetIdx = sorguMode.targetSeat;
+              this.uiMode = null;
+              this.sorguShownKey = null;
+              sorguBackdrop.classList.remove("open");
+              void this.sendPlay(playCid, { target: targetIdx, guess: cid });
+            };
+            grid.appendChild(btn);
+          }
+        }
+        sorguBackdrop.classList.add("open");
+      }
+    } else {
+      sorguBackdrop.classList.remove("open");
+      this.sorguShownKey = null;
+    }
+
+    // Kışkırt Provoke Modal
+    if (g.winner === null && g.pendingProvoke && g.pendingProvoke.forMe) {
+      const pKey = `${getLang()}_${g.pendingProvoke.id}_${g.myHand.join(",")}`;
+      if (this.provokeShownKey !== pKey) {
+        this.provokeShownKey = pKey;
+        this.openProvokeModal(g.pendingProvoke, g.myHand);
+      }
+    } else if (this.provokeShownKey) {
+      this.provokeShownKey = null;
+      this.clearProvokeTimer();
+      $("provoke-modal").classList.remove("open");
     }
 
     // Pending Reaction Modal
@@ -1192,6 +1410,7 @@ class KoalaGameApp {
         g.cur === g.mySeat &&
         !g.heroPickPhase &&
         !g.pendingDiscover &&
+        !g.pendingProvoke &&
         !g.pendingReact
     );
 
@@ -1219,6 +1438,7 @@ class KoalaGameApp {
           curG.cur !== curG.mySeat ||
           curG.heroPickPhase ||
           curG.pendingDiscover ||
+          curG.pendingProvoke ||
           curG.pendingReact
         ) {
           this.stopTurnTimer();
@@ -1230,9 +1450,15 @@ class KoalaGameApp {
         if (this.timerRemaining === 0 && this.timerAutoEndedKey !== key) {
           this.timerAutoEndedKey = key;
           this.uiMode = null;
+          this.sorguShownKey = null;
+          this.scavengeShownKey = null;
+          $("sorgu-modal").classList.remove("open");
+          $("scavenge-modal").classList.remove("open");
           this.closeModal();
           const limit = curG.myHandLimit || HAND_LIMIT;
-          if (curG.pendingIllusion && curG.pendingIllusion.seat === curG.mySeat) {
+          if (curG.pendingScavenge && curG.pendingScavenge.seat === curG.mySeat) {
+            void this.sendResolveScavenge(0);
+          } else if (curG.pendingIllusion && curG.pendingIllusion.seat === curG.mySeat) {
             const empty = curG.seats.filter((s) => s.slot === null).map((s) => s.seat);
             if (empty.length > 0) {
               const pick = empty[Math.floor(Math.random() * empty.length)];
@@ -1387,12 +1613,14 @@ class KoalaGameApp {
     }
   }
 
-  private async sendUseHeroSkill(arg: any) {
+  private async sendUseHeroSkill(arg?: any) {
     try {
       if (this.mode === "solo") {
-        await this.solo.useHeroSkill(arg);
+        if (arg === undefined) await this.solo.useHeroSkill();
+        else await this.solo.useHeroSkill(arg);
       } else {
-        await this.online.useHeroSkill(arg);
+        if (arg === undefined) await this.online.useHeroSkill();
+        else await this.online.useHeroSkill(arg);
       }
     } catch (e: any) {
       alert(e.message || t("errHeroSkill"));
@@ -1420,6 +1648,30 @@ class KoalaGameApp {
       }
     } catch (e: any) {
       alert(e.message || t("errIllusion"));
+    }
+  }
+
+  private async sendResolveScavenge(choiceIdx: number) {
+    try {
+      if (this.mode === "solo") {
+        await this.solo.resolveScavenge(choiceIdx);
+      } else {
+        await this.online.resolveScavenge(choiceIdx);
+      }
+    } catch (e: any) {
+      alert(e.message || t("errScavenge"));
+    }
+  }
+
+  private async sendResolveProvoke(choice: "damage" | "discard", cardIndices?: number[]) {
+    try {
+      if (this.mode === "solo") {
+        await this.solo.resolveProvoke(choice, cardIndices);
+      } else {
+        await this.online.resolveProvoke(choice, cardIndices);
+      }
+    } catch (e: any) {
+      alert(e.message || t("errProvoke"));
     }
   }
 
@@ -1465,6 +1717,22 @@ class KoalaGameApp {
     if (heroId === "doktor") {
       this.uiMode = null;
       void this.sendUseHeroSkill(null);
+      return;
+    }
+
+    if (heroId === "copcu") {
+      if (g.discardCount <= 0) return;
+      this.uiMode = null;
+      void this.sendUseHeroSkill();
+      return;
+    }
+
+    if (heroId === "diplomat") {
+      if (!g.seats.some((s) => s.slot !== null)) return;
+      const valid = g.seats.map((s) => s.seat);
+      this.uiMode = { type: "hero_diplomat_swap", valid, picked: [] };
+      this.setPrompt(t("heroDiplomatPrompt"), true);
+      this.renderGame();
     }
   }
 
@@ -1545,6 +1813,8 @@ class KoalaGameApp {
       else if (effectiveCid === "sustur" && s.slot && !s.slot.muted) valid.push(s.seat);
       else if (effectiveCid === "hirsiz" && s.seat !== g.mySeat && s.handCount > 0)
         valid.push(s.seat);
+      else if (effectiveCid === "sorgu" && s.slot && !s.slot.visible) valid.push(s.seat);
+      else if (effectiveCid === "kiskirt" && s.seat !== g.mySeat) valid.push(s.seat);
       else if (effectiveCid === "takas") valid.push(s.seat);
     });
 
@@ -1573,7 +1843,12 @@ class KoalaGameApp {
           .filter((s) => s.seat !== g.mySeat)
           .map((s) => ({
             label: `🎯 ${this.displayName(s.name)} (${t("hpUnit")}: ${s.hp}/${this.state!.cfg.maxHp})`,
-            sub: cid === "fedai" ? t("fedaiTargetSub") : t("kefilTargetSub"),
+            sub:
+              cid === "fedai"
+                ? t("fedaiTargetSub")
+                : cid === "ikiz"
+                ? t("ikizTargetSub")
+                : t("kefilTargetSub"),
             onClick: () => {
               this.closeModal();
               void this.sendPlay(cid, { owner: g.mySeat, strong, target: s.seat });
@@ -1611,6 +1886,31 @@ class KoalaGameApp {
       void this.sendUseHeroSkill(seatIdx);
       return;
     }
+    if (this.uiMode.type === "hero_diplomat_swap" && this.uiMode.valid.includes(seatIdx)) {
+      if (this.uiMode.picked.includes(seatIdx)) return;
+      this.uiMode.picked.push(seatIdx);
+      if (this.uiMode.picked.length === 2) {
+        const [a, b] = this.uiMode.picked;
+        if (!this.state.game.seats[a].slot && !this.state.game.seats[b].slot) {
+          this.uiMode.picked = [seatIdx];
+          this.setPrompt(t("swapEmptyErr"), true);
+          this.renderGame();
+          return;
+        }
+        this.uiMode = null;
+        void this.sendUseHeroSkill([a, b]);
+      } else {
+        this.setPrompt(
+          t("diplomatPickSecond").replace(
+            "{name}",
+            this.displayName(this.state.game.seats[seatIdx].name)
+          ),
+          true
+        );
+        this.renderGame();
+      }
+      return;
+    }
     if (this.uiMode.type === "status_owner" && this.uiMode.valid.includes(seatIdx)) {
       const { cid, strong } = this.uiMode;
       this.uiMode = null;
@@ -1619,7 +1919,18 @@ class KoalaGameApp {
     }
     if (this.uiMode.type === "action_target" && this.uiMode.valid.includes(seatIdx)) {
       const effectiveCid = this.uiMode.copyOf ?? this.uiMode.cid;
-      if (effectiveCid === "takas") {
+      if (effectiveCid === "sorgu") {
+        const copyOf = this.uiMode.copyOf;
+        this.uiMode = { type: "sorgu_guess", targetSeat: seatIdx, copyOf };
+        this.setPrompt(
+          t("sorguPrompt").replace(
+            "{name}",
+            this.displayName(this.state.game.seats[seatIdx].name)
+          ),
+          true
+        );
+        this.renderGame();
+      } else if (effectiveCid === "takas") {
         if (this.uiMode.picked.includes(seatIdx)) return;
         this.uiMode.picked.push(seatIdx);
         if (this.uiMode.picked.length === 2) {
@@ -1735,6 +2046,125 @@ class KoalaGameApp {
   private setPrompt(text: string, hi = false) {
     $("prompt-text").textContent = text;
     $("prompt-banner").className = "prompt-banner" + (hi ? " highlight" : "");
+  }
+
+  private clearProvokeTimer() {
+    if (this.provokeTimerInterval !== null) {
+      window.clearInterval(this.provokeTimerInterval);
+      this.provokeTimerInterval = null;
+    }
+  }
+
+  private startProvokeCountdown(expiresAt: number) {
+    this.clearProvokeTimer();
+    const el = $("provoke-countdown");
+    if (!expiresAt || expiresAt <= 0) {
+      el.classList.add("hidden");
+      return;
+    }
+    el.classList.remove("hidden");
+    const update = () => {
+      const rem = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+      el.textContent = `⏱ ${rem}s`;
+      el.classList.toggle("urgent", rem <= 3);
+      if (rem <= 0) {
+        this.clearProvokeTimer();
+      }
+    };
+    update();
+    this.provokeTimerInterval = window.setInterval(update, 150);
+  }
+
+  private openProvokeModal(pv: PendingProvokeView, myHand: CardId[]) {
+    this.clearProvokeTimer();
+    const casterDisp = this.displayName(pv.casterName);
+    const modalBackdrop = $("provoke-modal");
+    const canDiscard = Boolean(pv.canDiscard && myHand.length >= 2);
+
+    $("provoke-pill").textContent = t("provokePill");
+    $("provoke-title").textContent = t("provokeTitle").replace("{name}", casterDisp);
+    $("provoke-sub").textContent = (canDiscard ? t("provokeSub") : t("provokeSubMustDmg")).replace(
+      "{name}",
+      casterDisp
+    );
+
+    const dmgBtn = $("btn-provoke-damage") as HTMLButtonElement;
+    dmgBtn.textContent = t("provokeDealDmgBtn").replace("{name}", casterDisp);
+    dmgBtn.onclick = () => {
+      this.clearProvokeTimer();
+      this.provokeShownKey = null;
+      modalBackdrop.classList.remove("open");
+      void this.sendResolveProvoke("damage");
+    };
+
+    const discardSec = $("provoke-discard-section");
+    const handGrid = $("provoke-hand-grid");
+    const discardLbl = $("provoke-discard-label");
+    const discardBtn = $("btn-provoke-discard") as HTMLButtonElement;
+    handGrid.innerHTML = "";
+
+    if (canDiscard) {
+      discardSec.classList.remove("hidden");
+      const selected = new Set<number>();
+      const entries: { idx: number; el: HTMLButtonElement; checkEl: HTMLElement }[] = [];
+
+      const syncDiscardUI = () => {
+        const atCap = selected.size >= 2;
+        for (const item of entries) {
+          const isSel = selected.has(item.idx);
+          item.el.classList.toggle("selected", isSel);
+          item.el.classList.toggle("at-cap", !isSel && atCap);
+          item.el.setAttribute("aria-pressed", String(isSel));
+          item.checkEl.textContent = isSel ? "☑" : "☐";
+        }
+        discardLbl.textContent = t("provokeDiscardHint").replace("{n}", String(selected.size));
+        discardBtn.disabled = selected.size !== 2;
+        discardBtn.textContent = `${t("provokeDiscardBtn")} (${selected.size}/2)`;
+      };
+
+      myHand.forEach((cid, idx) => {
+        const d = CARD_DEFS[cid];
+        if (!d) return;
+        const ct = getCardText(cid, this.state?.cfg);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "provoke-hand-card";
+        btn.style.setProperty("--card-accent", d.color);
+        btn.setAttribute("aria-pressed", "false");
+        btn.innerHTML = `
+          <span class="provoke-hand-check">☐</span>
+          ${this.cardArtHtml(d, "thumb")}
+          <span class="provoke-hand-name">${d.icon} ${escapeHtml(ct.name)}</span>
+        `;
+        const checkEl = btn.querySelector(".provoke-hand-check") as HTMLElement;
+        btn.onclick = () => {
+          if (selected.has(idx)) {
+            selected.delete(idx);
+          } else if (selected.size < 2) {
+            selected.add(idx);
+          }
+          syncDiscardUI();
+        };
+        handGrid.appendChild(btn);
+        entries.push({ idx, el: btn, checkEl });
+      });
+
+      discardBtn.onclick = () => {
+        if (selected.size !== 2) return;
+        const picks = [...selected].sort((a, b) => a - b);
+        this.clearProvokeTimer();
+        this.provokeShownKey = null;
+        modalBackdrop.classList.remove("open");
+        void this.sendResolveProvoke("discard", picks);
+      };
+      syncDiscardUI();
+    } else {
+      discardSec.classList.add("hidden");
+      discardBtn.onclick = null;
+    }
+
+    modalBackdrop.classList.add("open");
+    this.startProvokeCountdown(pv.expiresAt);
   }
 
   private clearReactTimer() {
@@ -2126,6 +2556,18 @@ class KoalaGameApp {
     const discP = document.querySelector("#discover-backdrop p");
     if (discP) discP.textContent = t("discoverSub");
 
+    // Sorgu, Provoke & Scavenge modals
+    $("sorgu-pill").textContent = t("sorguPill");
+    $("sorgu-sub").textContent = t("sorguSub");
+    $("btn-sorgu-cancel").textContent = t("cancelBtn");
+    $("provoke-pill").textContent = t("provokePill");
+    $("scavenge-pill").textContent = t("scavengePill");
+    $("scavenge-title").textContent = t("scavengeTitle");
+    $("scavenge-sub").textContent = t("scavengeSub");
+    this.sorguShownKey = null;
+    this.scavengeShownKey = null;
+    this.provokeShownKey = null;
+
     // Settings / Options modal (headers, all 10 labels & all select options)
     $("settings-title").textContent = t("settingsTitle");
     $("settings-note").innerHTML = t("settingsNote");
@@ -2241,13 +2683,27 @@ class KoalaGameApp {
     $("btn-lang").onclick = toggleLang;
     $("btn-home-lang").onclick = toggleLang;
 
-    // Hover own hero skill button to preview hero card on the right
-    $("btn-hero-skill").onmouseenter = () => {
+    // Hover own hero skill row to preview hero card on the right (works even for disabled passive button!)
+    $("hero-skill-row").onmouseenter = () => {
       const g = this.state?.game;
       const myS = g?.seats[g.mySeat];
       if (myS?.heroId) this.showHeroPreview(myS.heroId, myS.name, myS.heroCharges);
     };
-    $("btn-hero-skill").onmouseleave = () => this.hideHeroPreview();
+    $("hero-skill-row").onmouseleave = () => this.hideHeroPreview();
+
+    // Sorgu modal cancel button & backdrop click
+    const cancelSorgu = () => {
+      if (this.uiMode?.type === "sorgu_guess") {
+        this.uiMode = null;
+        this.sorguShownKey = null;
+        $("sorgu-modal").classList.remove("open");
+        this.renderGame();
+      }
+    };
+    $("btn-sorgu-cancel").onclick = cancelSorgu;
+    $("sorgu-modal").onclick = (e) => {
+      if (e.target === $("sorgu-modal")) cancelSorgu();
+    };
 
     // Sync all Tur Sayısı selectors (Home, Lobby, Rules modal)
     for (const id of ["home-total-rounds", "lobby-rounds", "set-total-rounds"]) {
@@ -2513,6 +2969,12 @@ class KoalaGameApp {
       if (e.key === "Escape") {
         $("info-backdrop").classList.remove("open");
         closeFeedback();
+        if (this.uiMode?.type === "sorgu_guess") {
+          this.uiMode = null;
+          this.sorguShownKey = null;
+          $("sorgu-modal").classList.remove("open");
+          this.renderGame();
+        }
       }
     });
 

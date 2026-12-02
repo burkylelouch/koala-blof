@@ -1965,6 +1965,182 @@ export class CozyTableScene {
       chestPiece.rotation.x = Math.PI / 2;
       chestPiece.position.set(0.02, -0.02, 0.49);
       body.add(chestPiece);
+    } else if (heroId === "copcu") {
+      // Warm amber/brown scavenger cap + tiny goggles on brow + side leather satchel
+      const capMat = new THREE.MeshStandardMaterial({
+        color: 0xb87333,
+        roughness: 0.78,
+        bumpMap: this.fabricBumpTexture,
+        bumpScale: 0.02,
+      });
+      const leatherMat = new THREE.MeshStandardMaterial({
+        color: 0x6b4222,
+        roughness: 0.68,
+        bumpMap: this.fabricBumpTexture,
+        bumpScale: 0.016,
+      });
+      const patchMat = new THREE.MeshStandardMaterial({
+        color: 0xe6a852,
+        roughness: 0.8,
+      });
+      const brassMat = new THREE.MeshStandardMaterial({
+        color: 0xd99b38,
+        roughness: 0.3,
+        metalness: 0.68,
+      });
+      const lensMat = new THREE.MeshPhysicalMaterial({
+        color: 0x76d6c8,
+        roughness: 0.12,
+        metalness: 0.15,
+        clearcoat: 1.0,
+      });
+
+      // Scavenger cap dome + forward brim + stitched patch
+      const capDome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.445, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        capMat
+      );
+      capDome.position.set(0, 0.15, -0.01);
+      capDome.castShadow = true;
+      head.add(capDome);
+
+      const brim = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.042, 0.28), leatherMat);
+      brim.position.set(0, 0.21, 0.41);
+      brim.rotation.x = 0.14;
+      brim.castShadow = true;
+      head.add(brim);
+
+      const patch = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.03), patchMat);
+      patch.position.set(-0.22, 0.42, 0.2);
+      patch.rotation.z = 0.42;
+      patch.rotation.y = -0.5;
+      head.add(patch);
+
+      // Tiny scavenger goggles resting on cap brow
+      const goggleStrap = new THREE.Mesh(new THREE.TorusGeometry(0.435, 0.026, 8, 24), leatherMat);
+      goggleStrap.rotation.x = Math.PI / 2 + 0.12;
+      goggleStrap.position.set(0, 0.27, 0.02);
+      head.add(goggleStrap);
+
+      for (const side of [-1, 1]) {
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.02, 8, 18), brassMat);
+        rim.position.set(side * 0.14, 0.305, 0.415);
+        rim.rotation.y = side * 0.24;
+        rim.rotation.x = -0.18;
+        head.add(rim);
+
+        const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.022, 14), lensMat);
+        lens.rotation.x = Math.PI / 2 - 0.18;
+        lens.rotation.z = -side * 0.24;
+        lens.position.set(side * 0.14, 0.305, 0.412);
+        head.add(lens);
+      }
+
+      const goggleBridge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.024, 0.024), leatherMat);
+      goggleBridge.position.set(0, 0.31, 0.435);
+      head.add(goggleBridge);
+
+      // Crossbody strap + small side satchel pouch
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.04, 8, 26), leatherMat);
+      strap.scale.set(1.04, 1.14, 0.94);
+      strap.rotation.y = Math.PI / 2;
+      strap.rotation.x = -0.55;
+      strap.position.set(0, -0.08, 0.03);
+      body.add(strap);
+
+      const satchel = new THREE.Group();
+      satchel.position.set(0.5, -0.22, -0.06);
+      satchel.rotation.y = 0.22;
+      satchel.rotation.z = -0.1;
+
+      const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.3), capMat);
+      pouch.castShadow = true;
+      satchel.add(pouch);
+
+      const flap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.31), leatherMat);
+      flap.position.set(0.01, 0.09, 0);
+      satchel.add(flap);
+
+      const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.07, 0.07), brassMat);
+      clasp.position.set(0.125, 0.03, 0);
+      satchel.add(clasp);
+
+      body.add(satchel);
+    } else if (heroId === "diplomat") {
+      // Sleek navy & gold mini top hat + golden monocle + diplomat bow-tie & lapel pin
+      const navyMat = new THREE.MeshStandardMaterial({
+        color: 0x1e3557,
+        roughness: 0.46,
+        bumpMap: this.fabricBumpTexture,
+        bumpScale: 0.012,
+      });
+      const bowMat = new THREE.MeshStandardMaterial({
+        color: 0x264470,
+        roughness: 0.42,
+      });
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xdff4ff,
+        transparent: true,
+        opacity: 0.38,
+        roughness: 0.06,
+        clearcoat: 1.0,
+      });
+
+      // Jaunty navy & gold mini top hat
+      const hatGroup = new THREE.Group();
+      hatGroup.position.set(0.05, 0.45, 0.03);
+      hatGroup.rotation.z = -0.12;
+
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.33, 0.032, 24), navyMat);
+      brim.castShadow = true;
+      hatGroup.add(brim);
+
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.19, 0.33, 22), navyMat);
+      crown.position.y = 0.17;
+      crown.castShadow = true;
+      hatGroup.add(crown);
+
+      const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.204, 0.198, 0.062, 22), goldMat);
+      hatBand.position.y = 0.048;
+      hatGroup.add(hatBand);
+
+      head.add(hatGroup);
+
+      // Golden monocle over right eye with delicate chain accents
+      const monocleRim = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.015, 8, 22), goldMat);
+      monocleRim.position.set(0.185, 0.105, 0.485);
+      head.add(monocleRim);
+
+      const monocleLens = new THREE.Mesh(new THREE.CircleGeometry(0.088, 18), glassMat);
+      monocleLens.position.set(0.185, 0.105, 0.484);
+      head.add(monocleLens);
+
+      for (let i = 0; i < 3; i++) {
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), goldMat);
+        bead.position.set(0.28 + i * 0.016, 0.04 - i * 0.065, 0.46 - i * 0.025);
+        head.add(bead);
+      }
+
+      // Sleek diplomat bow-tie at collar
+      const bowGroup = new THREE.Group();
+      bowGroup.position.set(0, 0.25, 0.44);
+      for (const side of [-1, 1]) {
+        const wing = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.15, 4), bowMat);
+        wing.scale.set(0.55, 1, 1);
+        wing.rotation.z = side * (Math.PI / 2);
+        wing.position.set(side * 0.08, 0, 0);
+        bowGroup.add(wing);
+      }
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), goldMat);
+      knot.scale.set(0.95, 1.05, 0.75);
+      bowGroup.add(knot);
+      body.add(bowGroup);
+
+      // Golden diplomat lapel pin on chest
+      const lapelPin = new THREE.Mesh(new THREE.OctahedronGeometry(0.048, 0), goldMat);
+      lapelPin.scale.set(1, 1, 0.45);
+      lapelPin.position.set(-0.2, 0.14, 0.455);
+      body.add(lapelPin);
     }
 
     // Tag all costume meshes with visualIndex so raycasting hits still select this seat
@@ -2100,7 +2276,9 @@ export class CozyTableScene {
         uiMode && "valid" in uiMode && uiMode.valid.includes(seatIdx)
       );
       const isPicked = Boolean(
-        uiMode && uiMode.type === "action_target" && uiMode.picked.includes(seatIdx)
+        uiMode &&
+          (uiMode.type === "action_target" || uiMode.type === "hero_diplomat_swap") &&
+          uiMode.picked.includes(seatIdx)
       );
       if (isPicked) {
         rig.selectRingMat.color.setHex(0xf2b93b);

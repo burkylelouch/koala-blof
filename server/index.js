@@ -60,6 +60,8 @@ const CARD_DEFS = {
   sustur:       { id: "sustur",       name: "Sustur",       group: "action", count: 3 },
   kaotik_donusum:{ id: "kaotik_donusum",name: "Kaotik Dönüşüm",group: "action", count: 2 },
   kopyala:      { id: "kopyala",      name: "Kopyala",      group: "action", count: 2 },
+  sorgu:        { id: "sorgu",        name: "Sorgu",        group: "action", count: 2 },
+  kiskirt:      { id: "kiskirt",      name: "Kışkırt",      group: "action", count: 2 },
 
   fedai:        { id: "fedai",        name: "Fedai",        group: "status", count: 3, selfOnly: true,  needsTarget: true },
   kefil:        { id: "kefil",        name: "Kefil",        group: "status", count: 3, selfOnly: true,  needsTarget: true },
@@ -69,15 +71,23 @@ const CARD_DEFS = {
   kalkan_duvari:{ id: "kalkan_duvari",name: "Kalkan Duvarı",group: "status", count: 3, selfOnly: false },
   sahte:        { id: "sahte",        name: "Sahte",        group: "status", count: 4, selfOnly: false, hiddenOnly: true },
   vadeli_cekim: { id: "vadeli_cekim", name: "Vadeli Çekim", group: "status", count: 2, selfOnly: true },
+  ikiz:         { id: "ikiz",         name: "İkiz",         group: "status", count: 2, selfOnly: true,  needsTarget: true },
+  bumerang:     { id: "bumerang",     name: "Bumerang",     group: "status", count: 2, selfOnly: true },
 };
 
-const HERO_POOL = ["koruyucu", "illuzyonist", "dilekci", "istifci", "doktor"];
+const STATUS_IDS = new Set(
+  Object.values(CARD_DEFS).filter(d => d.group === "status").map(d => d.id)
+);
+
+const HERO_POOL = ["koruyucu", "illuzyonist", "dilekci", "istifci", "doktor", "copcu", "diplomat"];
 const HERO_INITIAL_CHARGES = {
   koruyucu: 1,
   illuzyonist: 2,
   dilekci: 1,
-  istifci: 0,
+  istifci: 2,
   doktor: 1,
+  copcu: 1,
+  diplomat: 1,
 };
 const HERO_NAMES = {
   koruyucu: "Koruyucu",
@@ -85,14 +95,23 @@ const HERO_NAMES = {
   dilekci: "Dilekçi",
   istifci: "İstifçi",
   doktor: "Doktor",
+  copcu: "Çöpçü",
+  diplomat: "Diplomat",
 };
-const ILLUSION_POOL = ["saatli_bomba", "paratoner", "vadeli_cekim", "kalkan_duvari", "tuzak", "sahte"];
+const ILLUSION_POOL = ["saatli_bomba", "paratoner", "vadeli_cekim", "kalkan_duvari", "tuzak", "sahte", "bumerang"];
 
 const BOT_NAMES = ["Bambu (Bot)", "Okaliptüs (Bot)", "Pofuduk (Bot)", "Miskin (Bot)", "Uykucu (Bot)"];
-const DISCARD_ORDER = ["sahte","bak","ac","hirsiz","kaydir","kaotik_donusum","sifa","sustur","kart_cek","vadeli_cekim","tuzak","kalkan_duvari","kefil","paratoner","fedai","toplu_hasar","hasar","cifte_hasar","takas","kopyala","yok_et","yerine_cek","saatli_bomba"];
+const DISCARD_ORDER = [
+  "sahte", "bak", "ac", "sorgu", "hirsiz", "kaydir", "kaotik_donusum",
+  "sifa", "sustur", "vadeli_cekim", "kart_cek", "tuzak", "kalkan_duvari",
+  "kefil", "ikiz", "bumerang", "kiskirt", "paratoner", "fedai",
+  "toplu_hasar", "hasar", "cifte_hasar", "kopyala", "takas", "yok_et",
+  "yerine_cek", "saatli_bomba"
+];
 const HAND_LIMIT = 5;
 const REACT_TIMEOUT_MS = 5000;
 const REACT_MIN_DELAY_MS = 1200;
+const PROVOKE_TIMEOUT_MS = 15000;
 
 const rooms = new Map();
 
@@ -162,6 +181,9 @@ class Room {
     this.G = null;
     this.reactSeq = 0;
     this.pendingReact = null;
+    this.provokeSeq = 0;
+    this.provokeTimer = null;
+    this.provokeWaiter = null;
     this.botTimer = null;
 
     const host = this.addMember(hostName, false);
@@ -221,9 +243,25 @@ class Room {
     }
   }
 
+  clearPendingProvoke() {
+    if (this.provokeTimer) {
+      clearTimeout(this.provokeTimer);
+      this.provokeTimer = null;
+    }
+    if (this.G) {
+      this.G.pendingProvoke = null;
+    }
+    if (this.provokeWaiter) {
+      const w = this.provokeWaiter;
+      this.provokeWaiter = null;
+      w.resolve();
+    }
+  }
+
   destroy() {
     clearTimeout(this.botTimer);
     this.botTimer = null;
+    this.clearPendingProvoke();
     this.G = null;
     this.clearPendingReact();
   }
@@ -302,6 +340,21 @@ class Room {
             options: G.pendingIllusion.seat === mySeat ? [...G.pendingIllusion.options] : [],
           }
         : null,
+      pendingScavenge: G.pendingScavenge && G.pendingScavenge.seat === mySeat
+        ? { seat: G.pendingScavenge.seat, options: [...G.pendingScavenge.options] }
+        : null,
+      pendingProvoke: G.pendingProvoke
+        ? {
+            id: G.pendingProvoke.id,
+            caster: G.pendingProvoke.caster,
+            casterName: G.pendingProvoke.casterName,
+            target: G.pendingProvoke.target,
+            targetName: G.pendingProvoke.targetName,
+            forMe: G.pendingProvoke.target === mySeat,
+            canDiscard: G.pendingProvoke.canDiscard,
+            expiresAt: G.pendingProvoke.expiresAt,
+          }
+        : null,
       pendingReact: this.serializePendingReact(mySeat),
       seats: G.seats.map((s, i) => {
         const c = G.slot[i];
@@ -363,6 +416,7 @@ class Room {
     clearTimeout(this.botTimer);
     this.botTimer = null;
     this.clearPendingReact();
+    this.clearPendingProvoke();
 
     if (this.matchRound >= this.cfg.totalRounds || this.matchRound === 0) {
       this.matchRound = 1;
@@ -435,6 +489,8 @@ class Room {
       heroBarrier: Array(n).fill(null),
       pendingDiscover: null,
       pendingIllusion: null,
+      pendingScavenge: null,
+      pendingProvoke: null,
     };
 
     this.addLog(`Yeni el başladı (${n} kişi). K1: ${seats[0].name}`, "turn");
@@ -480,7 +536,19 @@ class Room {
 
   useHeroSkill(me, arg) {
     const G = this.G;
-    if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover || G.pendingIllusion || G.awaitingDiscard || G.cur !== me) {
+    if (
+      !G ||
+      G.winner !== null ||
+      G.busy ||
+      G.heroPickPhase ||
+      G.pendingDiscover ||
+      G.pendingIllusion ||
+      G.pendingScavenge ||
+      G.pendingProvoke ||
+      this.pendingReact ||
+      G.awaitingDiscard ||
+      G.cur !== me
+    ) {
       throw new UserError("Şu an kahraman yeteneği kullanamazsın.");
     }
     const hid = G.heroId[me];
@@ -578,6 +646,59 @@ class Room {
       return true;
     }
 
+    if (hid === "copcu") {
+      if (G.heroCharges[me] <= 0) throw new UserError("Çöpçü hakkın kalmadı.");
+      if (G.discard.length === 0) throw new UserError("Çöp yığınında kart yok.");
+      const options = G.discard.slice(-3).reverse();
+      if (!G.seats[me].isBot) {
+        G.pendingScavenge = { seat: me, options };
+        this.addLog(`♻️ ${G.seats[me].name} (Çöpçü) çöpteki son kartları inceliyor...`);
+        this.broadcast();
+        return true;
+      }
+      const rawIdx = Number(arg);
+      const choiceIdx = Number.isInteger(rawIdx) && rawIdx >= 0 && rawIdx < options.length ? rawIdx : 0;
+      const chosen = options[choiceIdx];
+      const startIdx = Math.max(0, G.discard.length - 3);
+      for (let i = G.discard.length - 1; i >= startIdx; i--) {
+        if (G.discard[i] === chosen) {
+          G.discard.splice(i, 1);
+          break;
+        }
+      }
+      G.hand[me].push(chosen);
+      G.heroCharges[me] -= 1;
+      G.heroUsedThisTurn[me] = true;
+      this.addLog(`♻️ ${G.seats[me].name} (Çöpçü) çöpten ${CARD_DEFS[chosen].name} kartını geri aldı!`);
+      this.broadcast();
+      return true;
+    }
+
+    if (hid === "diplomat") {
+      if (G.heroCharges[me] <= 0) throw new UserError("Diplomat hakkın kalmadı.");
+      if (!Array.isArray(arg) || arg.length !== 2) throw new UserError("İki farklı koltuk seçmelisin.");
+      const seatA = Number(arg[0]);
+      const seatB = Number(arg[1]);
+      if (
+        !Number.isInteger(seatA) ||
+        !Number.isInteger(seatB) ||
+        seatA < 0 ||
+        seatA >= G.n ||
+        seatB < 0 ||
+        seatB >= G.n ||
+        seatA === seatB ||
+        (G.slot[seatA] === null && G.slot[seatB] === null)
+      ) {
+        throw new UserError("En az biri dolu iki farklı koltuk seçmelisin.");
+      }
+      [G.slot[seatA], G.slot[seatB]] = [G.slot[seatB], G.slot[seatA]];
+      G.heroCharges[me] -= 1;
+      G.heroUsedThisTurn[me] = true;
+      this.addLog(`🤝 ${G.seats[me].name} (Diplomat), ${G.seats[seatA].name} ↔ ${G.seats[seatB].name} slotlarını takas etti!`);
+      this.broadcast();
+      return true;
+    }
+
     throw new UserError("Bu kahramanın aktif yeteneği yok.");
   }
 
@@ -585,6 +706,9 @@ class Room {
     const G = this.G;
     if (!G || !G.pendingDiscover || G.pendingDiscover.seat !== me) {
       throw new UserError("Bekleyen Dilekçi seçimin yok.");
+    }
+    if (G.winner !== null || G.busy || G.pendingProvoke || this.pendingReact) {
+      throw new UserError("Şu an seçim yapamazsın.");
     }
     const { options } = G.pendingDiscover;
     if (!Number.isInteger(choiceIdx) || choiceIdx < 0 || choiceIdx >= options.length) {
@@ -607,7 +731,7 @@ class Room {
     if (!G || !G.pendingIllusion || G.pendingIllusion.seat !== me) {
       throw new UserError("Bekleyen İllüzyonist seçimin yok.");
     }
-    if (G.winner !== null || G.busy) {
+    if (G.winner !== null || G.busy || G.pendingProvoke || this.pendingReact) {
       throw new UserError("Şu an illüzyon yerleştiremezsin.");
     }
     if (!Number.isInteger(targetSeat) || targetSeat < 0 || targetSeat >= G.n || G.slot[targetSeat] !== null) {
@@ -617,6 +741,35 @@ class Room {
     const { options, realCid } = G.pendingIllusion;
     G.pendingIllusion = null;
     this.placeIllusionCard(me, targetSeat, options, realCid);
+  }
+
+  resolveScavenge(me, choiceIdx) {
+    const G = this.G;
+    if (!G || !G.pendingScavenge || G.pendingScavenge.seat !== me) {
+      throw new UserError("Bekleyen Çöpçü seçimin yok.");
+    }
+    if (G.winner !== null || G.busy || G.pendingProvoke || this.pendingReact) {
+      throw new UserError("Şu an çöpten kart alamazsın.");
+    }
+    const { options } = G.pendingScavenge;
+    if (!Number.isInteger(choiceIdx) || choiceIdx < 0 || choiceIdx >= options.length) {
+      throw new UserError("Geçersiz seçim.");
+    }
+    this.touch();
+    const chosen = options[choiceIdx];
+    const startIdx = Math.max(0, G.discard.length - 3);
+    for (let i = G.discard.length - 1; i >= startIdx; i--) {
+      if (G.discard[i] === chosen) {
+        G.discard.splice(i, 1);
+        break;
+      }
+    }
+    G.hand[me].push(chosen);
+    G.heroCharges[me] -= 1;
+    G.heroUsedThisTurn[me] = true;
+    G.pendingScavenge = null;
+    this.addLog(`♻️ ${G.seats[me].name} (Çöpçü) çöpten ${CARD_DEFS[chosen].name} kartını geri aldı!`);
+    this.broadcast();
   }
 
   drawCards(p, k) {
@@ -657,6 +810,7 @@ class Room {
         G.winner = p;
         G.cause = G.lastCause[p] || "hasar";
         G.busy = false;
+        this.clearPendingProvoke();
         const winMember = G.seats[p];
         winMember.wins += 1;
         this.nextStarterId = winMember.id;
@@ -681,6 +835,8 @@ class Room {
     G.awaitingDiscard = false;
     G.pendingDiscover = null;
     G.pendingIllusion = null;
+    G.pendingScavenge = null;
+    this.clearPendingProvoke();
     G.heroUsedThisTurn[me] = false;
     G.busy = true;
 
@@ -987,12 +1143,36 @@ class Room {
     }
 
     // Stage C — Apply Remaining Damage
+    const ikizHits = [];
     for (const hit of pendingHits) {
       if (cancelledHitIndices.has(hit.hitIdx)) continue;
       const before = G.hp[hit.victim];
       G.hp[hit.victim] -= hit.amt;
       G.lastCause[hit.victim] = hit.cause;
       this.addLog(`💥 ${G.seats[hit.victim].name} ${hit.amt} hasar aldı (${before} → ${Math.max(0, G.hp[hit.victim])} can).`, "hit");
+      if (hit.amt > 0) {
+        for (let off = 1; off < n; off++) {
+          const k = (hit.victim + off) % n;
+          const c = G.slot[k];
+          if (c && c.id === "ikiz" && isActive(c, this.cfg) && c.target === hit.victim) {
+            c.visible = true;
+            c.spent = true;
+            const dmgIkiz = c.strong ? hit.amt : 1;
+            this.addLog(`🔗 ${G.seats[k].name} önündeki İkiz tetiklendi! (${G.seats[hit.victim].name} hasar aldı → ${G.seats[k].name} ${dmgIkiz} hasar)`, "hit");
+            ikizHits.push({
+              v: k,
+              amt: dmgIkiz,
+              att: null,
+              single: false,
+              cause: "ikiz",
+              nocap: false,
+            });
+          }
+        }
+      }
+    }
+    if (ikizHits.length > 0) {
+      await this.resolveHitsBatch(ikizHits, ikizHits.length > 1);
     }
   }
 
@@ -1022,12 +1202,179 @@ class Room {
       if (!G.slot.some(Boolean)) throw new UserError("Masada kaydırılacak kart yok.");
     } else if (effCid === "hirsiz") {
       if (typeof arg !== "number" || arg < 0 || arg >= G.n || arg === me || !G.hand[arg]?.length) throw new UserError("Elinde kart olan bir rakip seç.");
+    } else if (effCid === "sorgu") {
+      if (
+        !arg ||
+        typeof arg !== "object" ||
+        !Number.isInteger(arg.target) ||
+        arg.target < 0 ||
+        arg.target >= G.n ||
+        !G.slot[arg.target] ||
+        G.slot[arg.target].visible ||
+        typeof arg.guess !== "string" ||
+        !STATUS_IDS.has(arg.guess)
+      ) {
+        throw new UserError("Gizli bir durum kartı ve geçerli bir tahmin seç.");
+      }
+    } else if (effCid === "kiskirt") {
+      if (!Number.isInteger(arg) || arg < 0 || arg >= G.n || arg === me) {
+        throw new UserError("Başka bir oyuncu seç.");
+      }
+    }
+  }
+
+  pickTwoWorstCardIndices(hand) {
+    const ranked = hand.map((cid, idx) => {
+      const r = DISCARD_ORDER.indexOf(cid);
+      return { idx, rank: r >= 0 ? r : 999 };
+    });
+    ranked.sort((a, b) => a.rank - b.rank || a.idx - b.idx);
+    return [ranked[0].idx, ranked[1].idx];
+  }
+
+  botShouldProvokeDamage(targetSeat, caster) {
+    const vBase = this.makeView(targetSeat);
+    const vDmg = this.makeView(targetSeat);
+    this.dryHit(vDmg, caster, 1, targetSeat, true);
+    return this.evalView(vDmg, targetSeat) >= this.evalView(vBase, targetSeat) - 0.075;
+  }
+
+  applyProvokeDiscard(targetSeat, caster, indices) {
+    const G = this.G;
+    const sorted = [...indices].sort((a, b) => b - a);
+    const discardedNames = [];
+    for (const idx of sorted) {
+      const [cid] = G.hand[targetSeat].splice(idx, 1);
+      G.discard.push(cid);
+      discardedNames.push(CARD_DEFS[cid].name);
+    }
+    this.addLog(`🃏 ${G.seats[targetSeat].name}, ${G.seats[caster].name}'nin Kışkırt'ına karşılık 2 kart attı (${discardedNames.join(", ")}).`);
+  }
+
+  consumeBumerangAttack(me) {
+    const G = this.G;
+    const bc = G.slot[me];
+    if (bc && bc.id === "bumerang" && isActive(bc, this.cfg)) {
+      bc.visible = true;
+      bc.spent = true;
+      const dmg = bc.strong ? 2 : 1;
+      this.addLog(`🪃 ${G.seats[me].name} önündeki Bumerang geri tepti! (${dmg} hasar)`, "hit");
+      return { v: me, amt: dmg, att: null, single: false, cause: "bumerang", nocap: false };
+    }
+    return null;
+  }
+
+  async resolveProvoke(me, choice, cardIndices) {
+    const G = this.G;
+    if (!G || !G.pendingProvoke || G.winner !== null || G.busy || this.pendingReact) {
+      throw new UserError("Bekleyen kışkırtma seçimi yok.");
+    }
+    if (G.pendingProvoke.target !== me) {
+      throw new UserError("Bu kışkırtma seçimi sana ait değil.");
+    }
+    if (choice !== "damage" && choice !== "discard") {
+      throw new UserError("Geçersiz kışkırtma seçimi.");
+    }
+    this.touch();
+
+    const { caster, target } = G.pendingProvoke;
+
+    if (choice === "discard") {
+      if (G.hand[target].length < 2) {
+        throw new UserError("Elinde atacak 2 kart yok.");
+      }
+      let picked;
+      if (cardIndices !== undefined && cardIndices !== null) {
+        if (!Array.isArray(cardIndices) || cardIndices.length !== 2) {
+          throw new UserError("2 farklı kart seçmelisin.");
+        }
+        const i0 = Number(cardIndices[0]);
+        const i1 = Number(cardIndices[1]);
+        if (
+          !Number.isInteger(i0) ||
+          !Number.isInteger(i1) ||
+          i0 === i1 ||
+          i0 < 0 ||
+          i0 >= G.hand[target].length ||
+          i1 < 0 ||
+          i1 >= G.hand[target].length
+        ) {
+          throw new UserError("Geçersiz kart seçimi.");
+        }
+        picked = [i0, i1];
+      } else {
+        picked = this.pickTwoWorstCardIndices(G.hand[target]);
+      }
+      if (this.provokeTimer) { clearTimeout(this.provokeTimer); this.provokeTimer = null; }
+      G.pendingProvoke = null;
+      this.applyProvokeDiscard(target, caster, picked);
+      this.broadcast();
+      if (this.provokeWaiter) {
+        const w = this.provokeWaiter;
+        this.provokeWaiter = null;
+        w.resolve();
+      }
+      return;
+    }
+
+    if (this.provokeTimer) { clearTimeout(this.provokeTimer); this.provokeTimer = null; }
+    G.pendingProvoke = null;
+    G.busy = true;
+    this.addLog(`😤 ${G.seats[target].name} kışkırtıldı ve ${G.seats[caster].name}'ye 1 hasar vurdu!`, "hit");
+    await this.applyHit(caster, 1, target, true, "kiskirt");
+    if (!this.G || this.G !== G) return;
+    this.cleanupSlots();
+    G.busy = false;
+    if (!this.checkEnd()) this.broadcast();
+    if (this.provokeWaiter) {
+      const w = this.provokeWaiter;
+      this.provokeWaiter = null;
+      w.resolve();
+    }
+  }
+
+  async autoResolveProvoke(provokeId) {
+    const G = this.G;
+    if (!G || !G.pendingProvoke || G.pendingProvoke.id !== provokeId || G.winner !== null) return;
+    if (this.provokeTimer) { clearTimeout(this.provokeTimer); this.provokeTimer = null; }
+    const { caster, target } = G.pendingProvoke;
+    if (G.hand[target].length < 2 || this.botShouldProvokeDamage(target, caster)) {
+      G.pendingProvoke = null;
+      G.busy = true;
+      this.addLog(`⏱️ ${G.seats[target].name} süre dolduğu için otomatik olarak ${G.seats[caster].name}'ye 1 hasar vurdu!`, "hit");
+      await this.applyHit(caster, 1, target, true, "kiskirt");
+      if (!this.G || this.G !== G) return;
+      this.cleanupSlots();
+      G.busy = false;
+      if (!this.checkEnd()) this.broadcast();
+    } else {
+      G.pendingProvoke = null;
+      const picked = this.pickTwoWorstCardIndices(G.hand[target]);
+      this.applyProvokeDiscard(target, caster, picked);
+      this.broadcast();
+    }
+    if (this.provokeWaiter) {
+      const w = this.provokeWaiter;
+      this.provokeWaiter = null;
+      w.resolve();
     }
   }
 
   async executePlay(me, cid, arg) {
     const G = this.G;
-    if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover || G.pendingIllusion || G.cur !== me || G.awaitingDiscard) {
+    if (
+      !G ||
+      G.winner !== null ||
+      G.busy ||
+      G.heroPickPhase ||
+      G.pendingDiscover ||
+      G.pendingIllusion ||
+      G.pendingScavenge ||
+      G.pendingProvoke ||
+      this.pendingReact ||
+      G.cur !== me ||
+      G.awaitingDiscard
+    ) {
       throw new UserError("Şu an hamle yapamazsın.");
     }
     this.touch();
@@ -1101,11 +1448,17 @@ class Room {
 
     if (effectiveCid === "hasar") {
       this.addLog(`⚔️ ${G.seats[me].name} → ${G.seats[arg].name} (Hasar: 2)`);
-      await this.applyHit(arg, 2, me, true, "hasar");
+      const rawHits = [{ v: arg, amt: 2, att: me, single: true, cause: "hasar", nocap: false }];
+      const bumHit = this.consumeBumerangAttack(me);
+      if (bumHit) rawHits.push(bumHit);
+      await this.resolveHitsBatch(rawHits, rawHits.length > 1);
       if (!this.G || this.G !== G) return;
     } else if (effectiveCid === "cifte_hasar") {
       this.addLog(`⚔️ ${G.seats[me].name} → ${G.seats[arg].name} (Çifte Hasar: 3)`);
-      await this.applyHit(arg, 3, me, true, "cifte_hasar");
+      const rawHits = [{ v: arg, amt: 3, att: me, single: true, cause: "cifte_hasar", nocap: false }];
+      const bumHit = this.consumeBumerangAttack(me);
+      if (bumHit) rawHits.push(bumHit);
+      await this.resolveHitsBatch(rawHits, rawHits.length > 1);
       if (!this.G || this.G !== G) return;
     } else if (effectiveCid === "toplu_hasar") {
       this.addLog(`🌩️ ${G.seats[me].name} Toplu Hasar (${this.cfg.dmgToplu}) oynadı!`);
@@ -1120,12 +1473,22 @@ class Room {
           nocap: false,
         });
       }
+      const bumHit = this.consumeBumerangAttack(me);
+      if (bumHit) rawHits.push(bumHit);
       await this.resolveHitsBatch(rawHits, true);
       if (!this.G || this.G !== G) return;
     } else if (effectiveCid === "sifa") {
       const before = G.hp[arg];
       G.hp[arg] = Math.min(this.cfg.maxHp, G.hp[arg] + 1);
       this.addLog(`💚 ${G.seats[me].name}, ${G.seats[arg].name}'ye Şifa attı (${before} → ${G.hp[arg]}).`);
+      const bc = G.slot[me];
+      if (bc && bc.id === "bumerang" && isActive(bc, this.cfg) && bc.strong) {
+        bc.visible = true;
+        bc.spent = true;
+        const bBefore = G.hp[me];
+        G.hp[me] = Math.min(this.cfg.maxHp, G.hp[me] + 1);
+        this.addLog(`🪃 ${G.seats[me].name} önündeki Açık Bumerang Şifa'yı geri yansıttı! (${bBefore} → ${G.hp[me]} can)`);
+      }
     } else if (effectiveCid === "kart_cek") {
       this.drawCards(me, 2);
       this.addLog(`📚 ${G.seats[me].name} 2 kart çekti.`);
@@ -1182,6 +1545,52 @@ class Room {
       const stolen = G.hand[arg].splice(idx, 1)[0];
       G.hand[me].push(stolen);
       this.addLog(`🦝 ${G.seats[me].name}, ${G.seats[arg].name} elinden 1 kart çaldı.`);
+    } else if (effectiveCid === "sorgu") {
+      const { target, guess } = arg;
+      const sc = G.slot[target];
+      if (sc && sc.id === guess) {
+        sc.visible = true;
+        sc.spent = true;
+        const before = G.hp[target];
+        G.hp[target] = Math.min(this.cfg.maxHp, G.hp[target] + 1);
+        this.addLog(`🕵️ ${G.seats[me].name} Sorgu ile ${G.seats[target].name} önündeki kartı BİLDİ (${CARD_DEFS[sc.id].name})! Kart yok edildi ve ${G.seats[target].name} +1 can aldı (${before} → ${G.hp[target]}).`);
+      } else {
+        const before = G.hp[me];
+        G.hp[me] = Math.min(this.cfg.maxHp, G.hp[me] + 1);
+        this.addLog(`🕵️ ${G.seats[me].name} Sorgu ile ${G.seats[target].name} için "${CARD_DEFS[guess].name}" tahmin etti ama YANILDI! ${G.seats[me].name} +1 can aldı (${before} → ${G.hp[me]}).`);
+      }
+    } else if (effectiveCid === "kiskirt") {
+      const target = arg;
+      if (G.hand[target].length < 2) {
+        this.addLog(`😤 ${G.seats[me].name}, ${G.seats[target].name}'yi Kışkırttı! Yeterli kartı yok, zorunlu 1 hasar vurdu.`, "hit");
+        await this.applyHit(me, 1, target, true, "kiskirt");
+        if (!this.G || this.G !== G) return;
+      } else if (G.seats[target].isBot) {
+        if (this.botShouldProvokeDamage(target, me)) {
+          this.addLog(`😤 ${G.seats[me].name}, ${G.seats[target].name}'yi Kışkırttı! ${G.seats[target].name} 1 hasar vurmayı seçti.`, "hit");
+          await this.applyHit(me, 1, target, true, "kiskirt");
+          if (!this.G || this.G !== G) return;
+        } else {
+          const picked = this.pickTwoWorstCardIndices(G.hand[target]);
+          this.applyProvokeDiscard(target, me, picked);
+        }
+      } else {
+        const provokeId = `provoke_${Date.now()}_${++this.provokeSeq}`;
+        G.pendingProvoke = {
+          id: provokeId,
+          caster: me,
+          casterName: G.seats[me].name,
+          target,
+          targetName: G.seats[target].name,
+          canDiscard: true,
+          expiresAt: Date.now() + PROVOKE_TIMEOUT_MS,
+        };
+        let resolveWaiter;
+        const promise = new Promise(res => { resolveWaiter = res; });
+        this.provokeWaiter = { promise, resolve: resolveWaiter };
+        this.provokeTimer = setTimeout(() => { void this.autoResolveProvoke(provokeId); }, PROVOKE_TIMEOUT_MS);
+        this.addLog(`😤 ${G.seats[me].name}, ${G.seats[target].name}'yi Kışkırttı! Seçim bekleniyor...`);
+      }
     }
 
     this.cleanupSlots();
@@ -1191,16 +1600,28 @@ class Room {
 
   endTurn(me) {
     const G = this.G;
-    if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover || G.pendingIllusion || G.cur !== me) {
+    if (
+      !G ||
+      G.winner !== null ||
+      G.busy ||
+      G.heroPickPhase ||
+      G.pendingDiscover ||
+      G.pendingIllusion ||
+      G.pendingScavenge ||
+      G.pendingProvoke ||
+      this.pendingReact ||
+      G.cur !== me
+    ) {
       throw new UserError("Sıra sende değil.");
     }
     this.touch();
 
     if (!G.istifciBonusChecked) {
       G.istifciBonusChecked = true;
-      if (G.heroId[me] === "istifci" && (!G.usedStatus || !G.usedAction)) {
+      if (G.heroId[me] === "istifci" && (!G.usedStatus || !G.usedAction) && G.heroCharges[me] > 0) {
+        G.heroCharges[me] -= 1;
         this.drawCards(me, 1);
-        this.addLog(`🎒 ${G.seats[me].name} (İstifçi) kullanmadığı hak için +1 kart çekti.`);
+        this.addLog(`🎒 ${G.seats[me].name} (İstifçi) kullanmadığı hak için +1 kart çekti (kalan: ${G.heroCharges[me]}).`);
         if (this.checkEnd()) return;
       }
     }
@@ -1236,7 +1657,19 @@ class Room {
 
   discardCard(me, index) {
     const G = this.G;
-    if (!G || !G.awaitingDiscard || G.cur !== me) throw new UserError("Şu an kart atma aşamasında değilsin.");
+    if (
+      !G ||
+      !G.awaitingDiscard ||
+      G.busy ||
+      G.pendingDiscover ||
+      G.pendingIllusion ||
+      G.pendingScavenge ||
+      G.pendingProvoke ||
+      this.pendingReact ||
+      G.cur !== me
+    ) {
+      throw new UserError("Şu an kart atma aşamasında değilsin.");
+    }
     if (index < 0 || index >= G.hand[me].length) throw new UserError("Geçersiz kart.");
     const [cid] = G.hand[me].splice(index, 1);
     G.discard.push(cid);
@@ -1280,6 +1713,10 @@ class Room {
         else if (k.id === "paratoner") c += (k.strong ? 0.5 : 0.4) * m;
         else if (k.id === "fedai") c += ((k.strong ? 0.5 : 0.25) + 0.1 * (this.cfg.maxHp - v.hp[k.target])) * m;
         else if (k.id === "kefil") c += 0.4 * m;
+        else if (k.id === "ikiz") {
+          const tHp = k.target !== null && k.target >= 0 && k.target < v.n ? v.hp[k.target] : this.cfg.maxHp;
+          c += ((k.strong ? 0.52 : 0.30) + 0.08 * (this.cfg.maxHp - tHp)) * m;
+        } else if (k.id === "bumerang") c += (k.strong ? 0.55 : 0.32) * m;
         else if (k.id === "vadeli_cekim") c += (k.strong ? 0.22 : 0.15) * m;
         c -= 0.03;
       }
@@ -1328,6 +1765,17 @@ class Room {
       }
     }
     v.hp[target] -= amt;
+    if (amt > 0) {
+      for (let off = 1; off < n; off++) {
+        const k = (target + off) % n;
+        const c = v.slot[k];
+        if (c && c.id === "ikiz" && isActive(c, this.cfg) && c.target === target) {
+          c.spent = true;
+          const dmgIkiz = c.strong ? amt : 1;
+          this.dryHit(v, k, dmgIkiz, null, false);
+        }
+      }
+    }
   }
   dryPlay(v, me, cid, arg) {
     if (cid === "_clear_slot") { v.slot[me] = null; return; }
@@ -1338,15 +1786,90 @@ class Room {
       if (last && last !== "kopyala" && last !== "yerine_cek") this.dryPlay(v, me, last, arg);
       return;
     }
-    if (cid === "hasar") this.dryHit(v, arg, 2, me, true);
-    else if (cid === "cifte_hasar") this.dryHit(v, arg, 3, me, true);
-    else if (cid === "toplu_hasar") { for (let off = 0; off < v.n; off++) this.dryHit(v, (me + off) % v.n, this.cfg.dmgToplu, me, false); }
-    else if (cid === "sifa") v.hp[arg] = Math.min(this.cfg.maxHp, v.hp[arg] + 1);
-    else if (cid === "yok_et" && v.slot[arg]) v.slot[arg].spent = true;
+    if (cid === "hasar" || cid === "cifte_hasar" || cid === "toplu_hasar") {
+      const bc = v.slot[me];
+      let bumDmg = 0;
+      if (bc && bc.id === "bumerang" && isActive(bc, this.cfg)) {
+        bc.spent = true;
+        bumDmg = bc.strong ? 2 : 1;
+      }
+      if (cid === "hasar") this.dryHit(v, arg, 2, me, true);
+      else if (cid === "cifte_hasar") this.dryHit(v, arg, 3, me, true);
+      else { for (let off = 0; off < v.n; off++) this.dryHit(v, (me + off) % v.n, this.cfg.dmgToplu, me, false); }
+      if (bumDmg > 0) this.dryHit(v, me, bumDmg, null, false);
+    } else if (cid === "sifa") {
+      v.hp[arg] = Math.min(this.cfg.maxHp, v.hp[arg] + 1);
+      const bc = v.slot[me];
+      if (bc && bc.id === "bumerang" && isActive(bc, this.cfg) && bc.strong) {
+        bc.spent = true;
+        v.hp[me] = Math.min(this.cfg.maxHp, v.hp[me] + 1);
+      }
+    } else if (cid === "yok_et" && v.slot[arg]) v.slot[arg].spent = true;
     else if (cid === "kaotik_donusum" && v.slot[arg]) v.slot[arg] = null;
     else if (cid === "takas") { const [i, j] = arg; [v.slot[i], v.slot[j]] = [v.slot[j], v.slot[i]]; }
     else if (cid === "kaydir") { const old = [...v.slot]; v.slot = old.map((_, i) => old[(i - 1 + v.n) % v.n]); }
     else if (cid === "sustur" && v.slot[arg]) v.slot[arg].mutedBy = me;
+    else if (cid === "sorgu") {
+      const sc = v.slot[arg.target];
+      if (sc && sc.id === arg.guess) {
+        sc.spent = true;
+        v.hp[arg.target] = Math.min(this.cfg.maxHp, v.hp[arg.target] + 1);
+      } else if (sc) {
+        v.hp[me] = Math.min(this.cfg.maxHp, v.hp[me] + 1);
+      }
+    } else if (cid === "kiskirt") {
+      const G = this.G;
+      if (!G || G.hand[arg].length < 2) {
+        this.dryHit(v, me, 1, arg, true);
+      } else {
+        const vDmg = {
+          n: v.n,
+          cur: v.cur,
+          hp: [...v.hp],
+          slot: v.slot.map(c => c ? { ...c, known: new Set(c.known), illusionPair: c.illusionPair ? [...c.illusionPair] : null } : null),
+          heroBarrier: [...v.heroBarrier],
+        };
+        this.dryHit(vDmg, me, 1, arg, true);
+        if (this.evalView(vDmg, arg) >= this.evalView(v, arg) - 0.075) {
+          this.dryHit(v, me, 1, arg, true);
+        }
+      }
+    }
+  }
+  pickSorguGuess(me, target) {
+    const G = this.G;
+    const c = G.slot[target];
+    if (seenBy(c, me)) return c.id;
+    if (c.illusionOwner === me && c.illusionPair && c.illusionPair.length > 0) {
+      return c.illusionPair[Math.floor(Math.random() * c.illusionPair.length)];
+    }
+    const counts = new Map();
+    for (const sid of STATUS_IDS) counts.set(sid, CARD_DEFS[sid].count);
+    for (const cid of G.discard) {
+      if (counts.has(cid)) counts.set(cid, Math.max(0, counts.get(cid) - 1));
+    }
+    for (const cid of G.hand[me]) {
+      if (counts.has(cid)) counts.set(cid, Math.max(0, counts.get(cid) - 1));
+    }
+    for (let p = 0; p < G.n; p++) {
+      const sc = G.slot[p];
+      if (sc && !sc.spent && seenBy(sc, me) && counts.has(sc.id)) {
+        counts.set(sc.id, Math.max(0, counts.get(sc.id) - 1));
+      }
+    }
+    if (c.placer !== target && c.placer >= 0) {
+      for (const sid of STATUS_IDS) {
+        if (CARD_DEFS[sid].selfOnly) counts.set(sid, 0);
+      }
+    }
+    let bestWeight = -1;
+    let bestIds = [];
+    for (const [sid, w] of counts.entries()) {
+      if (w > bestWeight) { bestWeight = w; bestIds = [sid]; }
+      else if (w === bestWeight) { bestIds.push(sid); }
+    }
+    if (bestIds.length === 0 || bestWeight <= 0) return "sahte";
+    return bestIds[Math.floor(Math.random() * bestIds.length)];
   }
   pushActionCandidates(me, playCid, effCid, hiddenUnk, cands) {
     const G = this.G;
@@ -1368,6 +1891,21 @@ class Room {
       for (let i = 0; i < G.n; i++) for (let j = i + 1; j < G.n; j++) if (G.slot[i] || G.slot[j]) cands.push({ cid: playCid, arg: [i, j], bonus: 0 });
     } else if (effCid === "kaydir") { if (G.slot.some(Boolean)) cands.push({ cid: playCid, arg: null, bonus: 0 }); }
     else if (effCid === "hirsiz") { for (let p = 0; p < G.n; p++) if (p !== me && G.hand[p].length) cands.push({ cid: playCid, arg: p, bonus: 0.002 }); }
+    else if (effCid === "sorgu") {
+      for (let p = 0; p < G.n; p++) {
+        const c = G.slot[p];
+        if (!c || c.visible) continue;
+        const guess = this.pickSorguGuess(me, p);
+        if (seenBy(c, me)) {
+          cands.push({ cid: playCid, arg: { target: p, guess }, bonus: 0 });
+        } else {
+          const bonus = G.hp[me] >= this.cfg.maxHp ? 0.004 : -0.015;
+          cands.push({ cid: playCid, arg: { target: p, guess }, bonus });
+        }
+      }
+    } else if (effCid === "kiskirt") {
+      for (let p = 0; p < G.n; p++) if (p !== me) cands.push({ cid: playCid, arg: p, bonus: 0.002 });
+    }
   }
   botChoose(me, phase) {
     const G = this.G;
@@ -1577,6 +2115,20 @@ class Room {
             const lowIdx = G.hand[me].findIndex(c => c === "sahte" || c === "bak");
             if (lowIdx >= 0) didHero = this.useHeroSkill(me, lowIdx);
           }
+        } else if (hid === "copcu" && G.heroCharges[me] > 0 && G.discard.length > 0) {
+          const opts = G.discard.slice(-3).reverse();
+          let bestIdx = 0;
+          let bestRank = -1;
+          for (let i = 0; i < opts.length; i++) {
+            const r = DISCARD_ORDER.indexOf(opts[i]);
+            if (r > bestRank) { bestRank = r; bestIdx = i; }
+          }
+          const minCard = G.hand[me].length <= 2 ? "kart_cek" : "tuzak";
+          const minRank = DISCARD_ORDER.indexOf(minCard);
+          if (isEasy ? Math.random() < 0.6 : bestRank >= minRank) {
+            const pickIdx = isEasy ? Math.floor(Math.random() * opts.length) : bestIdx;
+            didHero = this.useHeroSkill(me, pickIdx);
+          }
         }
         if (didHero) {
           await new Promise(r => setTimeout(r, 400));
@@ -1594,6 +2146,10 @@ class Room {
       if (ac) {
         await this.executePlay(me, ac.cid, ac.arg);
         if (!this.G || this.G !== G || G.winner !== null) return;
+        if (this.provokeWaiter) {
+          await this.provokeWaiter.promise;
+          if (!this.G || this.G !== G || G.winner !== null) return;
+        }
       }
 
       if (this.cfg.heroesEnabled && hid === "doktor" && G.heroCharges[me] > 0 && !G.heroUsedThisTurn[me] && G.hp[me] < this.cfg.maxHp) {
@@ -1606,6 +2162,41 @@ class Room {
           if (ac2) {
             await this.executePlay(me, ac2.cid, ac2.arg);
             if (!this.G || this.G !== G || G.winner !== null) return;
+            if (this.provokeWaiter) {
+              await this.provokeWaiter.promise;
+              if (!this.G || this.G !== G || G.winner !== null) return;
+            }
+          }
+        }
+      }
+
+      if (this.cfg.heroesEnabled && hid === "diplomat" && G.heroCharges[me] > 0 && !G.heroUsedThisTurn[me] && G.slot.some(Boolean)) {
+        if (isEasy) {
+          if (Math.random() < 0.5) {
+            const pairs = [];
+            for (let i = 0; i < G.n; i++) for (let j = i + 1; j < G.n; j++) if (G.slot[i] || G.slot[j]) pairs.push([i, j]);
+            if (pairs.length > 0) {
+              const pick = pairs[Math.floor(Math.random() * pairs.length)];
+              didHero = this.useHeroSkill(me, pick);
+            }
+          }
+        } else {
+          const base = this.evalView(this.makeView(me), me);
+          let bestSc = -Infinity;
+          let bestPairs = [];
+          for (let i = 0; i < G.n; i++) {
+            for (let j = i + 1; j < G.n; j++) {
+              if (!G.slot[i] && !G.slot[j]) continue;
+              const v = this.makeView(me);
+              [v.slot[i], v.slot[j]] = [v.slot[j], v.slot[i]];
+              const sc = this.evalView(v, me);
+              if (sc > bestSc + 1e-6) { bestSc = sc; bestPairs = [[i, j]]; }
+              else if (sc >= bestSc - 1e-6) { bestPairs.push([i, j]); }
+            }
+          }
+          if (bestPairs.length > 0 && bestSc > base + 0.035) {
+            const pick = bestPairs[Math.floor(Math.random() * bestPairs.length)];
+            didHero = this.useHeroSkill(me, pick);
           }
         }
       }
@@ -2252,6 +2843,20 @@ const server = http.createServer(async (req, res) => {
         if (!room.G) return sendJson(res, 400, { error: "Oyun başlamadı." });
         const seat = room.G.seats.findIndex(s => s.id === member.id);
         room.resolveIllusion(seat, Number(body.targetSeat));
+        return sendJson(res, 200, { ok: true, state: room.serializeFor(member) });
+      }
+
+      if (url.pathname === "/api/scavenge") {
+        if (!room.G) return sendJson(res, 400, { error: "Oyun başlamadı." });
+        const seat = room.G.seats.findIndex(s => s.id === member.id);
+        room.resolveScavenge(seat, Number(body.choiceIdx));
+        return sendJson(res, 200, { ok: true, state: room.serializeFor(member) });
+      }
+
+      if (url.pathname === "/api/provoke") {
+        if (!room.G) return sendJson(res, 400, { error: "Oyun başlamadı." });
+        const seat = room.G.seats.findIndex(s => s.id === member.id);
+        await room.resolveProvoke(seat, body.choice, body.cardIndices);
         return sendJson(res, 200, { ok: true, state: room.serializeFor(member) });
       }
 

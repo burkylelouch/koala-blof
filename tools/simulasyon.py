@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Kart oyunu denge simülasyonu (v0.6 — 69 kart + 5 kahraman).
+Kart oyunu denge simülasyonu (v0.7 — 77 kart + 7 kahraman).
 
 Botlar tek hamlelik ileri bakışla (dry-run) oynar: kendi kazanma ihtimalini
 (= ilk ölme ihtimalini) en çok artıran hamleyi seçer. Botlar yalnızca açık, kendi
@@ -25,18 +25,26 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "..", "data", "kartlar.json")
 
 STATUS_IDS = {
-    "fedai", "kefil", "saatli_bomba", "paratoner",
-    "tuzak", "kalkan_duvari", "sahte", "vadeli_cekim",
+    "fedai", "kefil", "ikiz", "bumerang", "saatli_bomba",
+    "paratoner", "tuzak", "kalkan_duvari", "sahte", "vadeli_cekim",
 }
-SELF_ONLY = {"fedai", "kefil", "saatli_bomba", "paratoner", "vadeli_cekim"}
+SELF_ONLY = {
+    "fedai", "kefil", "ikiz", "bumerang",
+    "saatli_bomba", "paratoner", "vadeli_cekim",
+}
+ATTACK_IDS = {"hasar", "cifte_hasar", "toplu_hasar"}
 
-HERO_POOL = ["koruyucu", "illuzyonist", "dilekci", "istifci", "doktor"]
+HERO_POOL = [
+    "koruyucu", "illuzyonist", "dilekci", "istifci", "doktor", "copcu", "diplomat",
+]
 HERO_INITIAL_CHARGES = {
     "koruyucu": 1,      # El başı 1 şarj
     "illuzyonist": 2,   # El başı 2 şarj
     "dilekci": 1,       # El başı 1 şarj
-    "istifci": 0,       # Pasif
+    "istifci": 2,       # Pasif ek çekim (elde en fazla 2 kez)
     "doktor": 1,        # El başı 1 şarj
+    "copcu": 1,         # El başı 1 şarj
+    "diplomat": 1,      # El başı 1 şarj
 }
 HERO_TR = {
     "koruyucu": "Koruyucu",
@@ -44,21 +52,24 @@ HERO_TR = {
     "dilekci": "Dilekçi",
     "istifci": "İstifçi",
     "doktor": "Doktor",
+    "copcu": "Çöpçü",
+    "diplomat": "Diplomat",
 }
 ILLUSION_POOL = [
-    "saatli_bomba", "paratoner", "vadeli_cekim",
+    "saatli_bomba", "paratoner", "vadeli_cekim", "bumerang",
     "kalkan_duvari", "tuzak", "sahte",
 ]
 
 MAX_TURNS = 500
 HAND_LIMIT = 5
 
-# Düşük değerliden yüksek değerliye (ilk bulunan el limitinde atılır; Dilekçi en sondakini seçer)
+# Düşük değerliden yüksek değerliye (ilk bulunan el limitinde atılır; Dilekçi/Çöpçü en sondakini seçer)
 DISCARD_ORDER = [
-    "sahte", "bak", "ac", "hirsiz", "kaydir", "sifa", "sustur",
-    "vadeli_cekim", "kart_cek", "tuzak", "kalkan_duvari", "kefil",
-    "paratoner", "fedai", "kaotik_donusum", "kopyala", "toplu_hasar",
-    "hasar", "cifte_hasar", "takas", "yok_et", "yerine_cek", "saatli_bomba",
+    "sahte", "bak", "ac", "sorgu", "hirsiz", "kaydir", "kaotik_donusum",
+    "sifa", "sustur", "vadeli_cekim", "kart_cek", "tuzak", "kalkan_duvari",
+    "kefil", "ikiz", "bumerang", "kiskirt", "paratoner", "fedai",
+    "toplu_hasar", "hasar", "cifte_hasar", "kopyala", "takas", "yok_et",
+    "yerine_cek", "saatli_bomba",
 ]
 CARD_RANK = {cid: idx for idx, cid in enumerate(DISCARD_ORDER)}
 DILEKCI_SWAP_MAX_RANK = CARD_RANK["kalkan_duvari"]
@@ -75,6 +86,7 @@ def load_counts():
 
 def rule_sets(heroes_mode="both"):
     cur = load_counts()
+    total = sum(cur.values())
     base = dict(
         arming=True, cap=3, kefil_once=True, tiebreak="cur", max_hp=4,
         dmg_hasar=2, dmg_cifte=3, dmg_toplu=1, heal_sifa=1, heal_tuzak=1,
@@ -82,9 +94,9 @@ def rule_sets(heroes_mode="both"):
     )
     out = {}
     if heroes_mode in ("both", "off"):
-        out["69 kart (Kahramansız)"] = dict(base, heroes_enabled=False)
+        out[f"{total} kart (Kahramansız)"] = dict(base, heroes_enabled=False)
     if heroes_mode in ("both", "on"):
-        out["69 kart (Kahramanlı)"] = dict(base, heroes_enabled=True)
+        out[f"{total} kart (Kahramanlı)"] = dict(base, heroes_enabled=True)
     return out
 
 
@@ -130,6 +142,7 @@ class Game:
         self.max_hp = R.get("max_hp", 4)
         self.hp = [self.max_hp] * n
         self.hand = [[self.deck.pop() for _ in range(4)] for _ in range(n)]
+        self._view_hand_counts = None
         self.slot = [None] * n
         self.cur = 0
         self.turns = 0
@@ -160,12 +173,20 @@ class Game:
     def hand_limit(self, p):
         return 6 if self.hero_id[p] == "istifci" else HAND_LIMIT
 
+    def hand_len(self, p):
+        return self._view_hand_counts[p] if self._view_hand_counts is not None else len(self.hand[p])
+
     def view(self, me):
         v = Game.__new__(Game)
         v.n, v.rng, v.R, v.cur, v.turns = self.n, self.rng, self.R, self.cur, self.turns
         v.max_hp = self.max_hp
         v.hp = list(self.hp)
         v.hand = [[] for _ in range(self.n)]
+        v._view_hand_counts = (
+            list(self._view_hand_counts)
+            if self._view_hand_counts is not None
+            else [len(h) for h in self.hand]
+        )
         v.deck, v.discard, v.pending = [], [], []
         v.last_action_discard = self.last_action_discard
         v.winner, v.lastc, v.react, v.reshuffles, v.cause = None, {}, False, 0, None
@@ -179,6 +200,30 @@ class Game:
         v.hero_used_turn = list(self.hero_used_turn)
         # Koruyucu yalnızca kendi koyduğu gizli bariyerleri bilir
         v.hero_barrier = [me if b == me else None for b in self.hero_barrier]
+        v.extra_actions = self.extra_actions
+        v.played_any_card = self.played_any_card
+        return v
+
+    def _clone_for_eval(self):
+        v = Game.__new__(Game)
+        v.n, v.rng, v.R, v.cur, v.turns = self.n, self.rng, self.R, self.cur, self.turns
+        v.max_hp = self.max_hp
+        v.hp = list(self.hp)
+        v.hand = [[] for _ in range(self.n)]
+        v._view_hand_counts = (
+            list(self._view_hand_counts)
+            if self._view_hand_counts is not None
+            else [len(h) for h in self.hand]
+        )
+        v.deck, v.discard, v.pending = [], [], []
+        v.last_action_discard = self.last_action_discard
+        v.winner, v.lastc, v.react, v.reshuffles, v.cause = None, {}, False, 0, None
+        v.slot = [c.clone() if (c is not None and not c.spent) else None for c in self.slot]
+        v.heroes_enabled = self.heroes_enabled
+        v.hero_id = list(self.hero_id)
+        v.hero_charges = list(self.hero_charges)
+        v.hero_used_turn = list(self.hero_used_turn)
+        v.hero_barrier = list(self.hero_barrier)
         v.extra_actions = self.extra_actions
         v.played_any_card = self.played_any_card
         return v
@@ -288,6 +333,16 @@ class Game:
                     return
         self.hp[v] -= amt
         self.lastc[v] = cause
+        # İkiz: seçilen hedef gerçekten hasar aldığında tetiklenir (tek seferlik)
+        if amt > 0:
+            for off in range(1, n):
+                k = (v + off) % n
+                c = self.slot[k]
+                if c and c.id == "ikiz" and self.act(c) and c.target == v:
+                    c.visible = True
+                    c.spent = True
+                    ikiz_amt = amt if c.strong else 1
+                    self.apply_hit(k, ikiz_amt, None, False, "ikiz")
 
     # ---------- hamle efektleri ----------
     def _apply_action_effect(self, me, cid, a, real):
@@ -340,7 +395,7 @@ class Game:
                         break
                 if pulled is not None:
                     tgt = None
-                    if pulled in ("fedai", "kefil"):
+                    if pulled in ("fedai", "kefil", "ikiz"):
                         others = [q for q in range(n) if q != a]
                         tgt = self.rng.choice(others) if others else None
                     nc = Card(pulled, False, -1, tgt)
@@ -348,6 +403,56 @@ class Game:
                     self.slot[a] = nc
                     if self.R["arming"]:
                         self.pending.append(nc)
+        elif cid == "sorgu":
+            tgt, guess = a
+            c = self.slot[tgt]
+            if c is not None and not c.visible:
+                if c.id == guess:
+                    c.visible = True
+                    c.spent = True
+                    self.hp[tgt] = min(self.max_hp, self.hp[tgt] + 1)
+                else:
+                    self.hp[me] = min(self.max_hp, self.hp[me] + 1)
+        elif cid == "kiskirt":
+            hlen = self.hand_len(a)
+            if hlen < 2:
+                choose_hit = True
+            else:
+                card_cost = 0.04 if hlen <= 3 else 0.025
+                if real:
+                    v_base = self.view(a)
+                    v_hit = self.view(a)
+                    v_hit.apply_hit(me, 1, a, True, "kiskirt")
+                    choose_hit = evaluate(v_hit, a) >= evaluate(v_base, a) - card_cost
+                else:
+                    v_hit = self._clone_for_eval()
+                    v_hit.apply_hit(me, 1, a, True, "kiskirt")
+                    choose_hit = evaluate(v_hit, a) >= evaluate(self, a) - card_cost
+            if choose_hit:
+                self.apply_hit(me, 1, a, True, "kiskirt")
+            elif real:
+                for _ in range(2):
+                    discarded = False
+                    for d in DISCARD_ORDER:
+                        if d in self.hand[a]:
+                            self.hand[a].remove(d)
+                            self.discard.append(d)
+                            discarded = True
+                            break
+                    if not discarded and self.hand[a]:
+                        self.discard.append(self.hand[a].pop())
+
+        # Bumerang: saldırı kartında kendine 2 (açık) / 1 (gizli) hasar; açıkken Şifa'da kendine +1 can
+        bc = self.slot[me]
+        if bc and bc.id == "bumerang" and self.act(bc):
+            if cid in ATTACK_IDS:
+                bc.visible = True
+                bc.spent = True
+                self.apply_hit(me, 2 if bc.strong else 1, None, False, "bumerang")
+            elif cid == "sifa" and bc.strong:
+                bc.visible = True
+                bc.spent = True
+                self.hp[me] = min(self.max_hp, self.hp[me] + 1)
 
     # ---------- hamle uygulama ----------
     def play(self, me, cid, a, real):
@@ -410,6 +515,11 @@ def evaluate(s, me):
                 c += ((0.5 if k.strong else 0.25) + 0.1 * (s.max_hp - s.hp[k.target])) * m
             elif i == "kefil":
                 c += 0.4 * m
+            elif i == "ikiz":
+                tgt_hp = s.hp[k.target] if k.target is not None else s.max_hp
+                c += ((0.50 if k.strong else 0.28) + (0.08 if tgt_hp >= 2 else -0.05)) * m
+            elif i == "bumerang":
+                c += (0.55 if k.strong else 0.32) * m
             elif i == "vadeli_cekim":
                 c += (0.28 if k.strong else 0.18) * m
             c -= 0.03
@@ -468,6 +578,40 @@ def _action_candidates_for_card(s, me, play_cid, eff_cid, hidden_unknown, seen):
             out.append((play_cid, None, 0.0))
     elif eff_cid == "hirsiz":
         out += [(play_cid, p, 0.002) for p in range(n) if p != me and s.hand[p]]
+    elif eff_cid == "sorgu":
+        base = evaluate(s.view(me), me)
+        for p in range(n):
+            c = s.slot[p]
+            if c is None or c.visible:
+                continue
+            if seen(c):
+                out.append((play_cid, (p, c.id), 0.0))
+            elif p != me:
+                if c.illusion_owner == me and c.illusion_pair:
+                    guess = s.rng.choice(c.illusion_pair)
+                    p_hit = 0.5
+                else:
+                    pool = (
+                        ["sahte", "tuzak", "kalkan_duvari"]
+                        if (c.placer != -1 and c.placer != p)
+                        else list(STATUS_IDS)
+                    )
+                    weights = [s.R["counts"].get(x, 1) for x in pool]
+                    guess = s.rng.choices(pool, weights=weights, k=1)[0]
+                    p_hit = s.R["counts"].get(guess, 1) / max(1, sum(weights))
+                v_hit = s.view(me)
+                v_hit.hp[p] = min(v_hit.max_hp, v_hit.hp[p] + 1)
+                sc_hit = evaluate(v_hit, me) + 0.02
+                v_miss = s.view(me)
+                v_miss.hp[me] = min(v_miss.max_hp, v_miss.hp[me] + 1)
+                sc_miss = evaluate(v_miss, me)
+                exp_delta = p_hit * (sc_hit - base) + (1.0 - p_hit) * (sc_miss - base)
+                if exp_delta > 0.0:
+                    out.append((play_cid, (p, guess), exp_delta))
+    elif eff_cid == "kiskirt":
+        for p in range(n):
+            if p != me:
+                out.append((play_cid, p, 0.012 if len(s.hand[p]) >= 2 else 0.0))
     return out
 
 
@@ -488,7 +632,7 @@ def candidates(s, me, phase):
             if cid in SELF_ONLY and s.slot[me] is not None:
                 continue
             stl = [False] if cid == "sahte" else [True, False]
-            tg = [p for p in range(n) if p != me] if cid in ("fedai", "kefil") else [None]
+            tg = [p for p in range(n) if p != me] if cid in ("fedai", "kefil", "ikiz") else [None]
             for o in owners:
                 for st in stl:
                     for t in tg:
@@ -533,6 +677,29 @@ def bot(s, me, phase):
 
 
 # ---------- kahraman bot yetenekleri ----------
+def _bot_try_diplomat(s, me, min_gain):
+    if s.hero_charges[me] <= 0:
+        return False
+    base = evaluate(s.view(me), me)
+    best_pair, best_sc = None, base + min_gain
+    for i in range(s.n):
+        for j in range(i + 1, s.n):
+            if s.slot[i] is None and s.slot[j] is None:
+                continue
+            v = s.view(me)
+            v.slot[i], v.slot[j] = v.slot[j], v.slot[i]
+            sc = evaluate(v, me)
+            if sc > best_sc:
+                best_pair, best_sc = (i, j), sc
+    if best_pair is not None:
+        i, j = best_pair
+        s.slot[i], s.slot[j] = s.slot[j], s.slot[i]
+        s.hero_charges[me] -= 1
+        s.hero_used_turn[me] = True
+        return True
+    return False
+
+
 def bot_hero_pre_play(s, me):
     """Tur içi kart oynamadan önce kullanılabilecek kahraman yetenekleri."""
     if not s.heroes_enabled or s.hero_used_turn[me]:
@@ -558,6 +725,26 @@ def bot_hero_pre_play(s, me):
             s.rng.shuffle(s.deck)
         s.hero_charges[me] -= 1
         s.hero_used_turn[me] = True
+
+    elif hid == "copcu":
+        # El başı 1 kez: çöp yığınındaki son 3 karttan 1'ini elinden kart atmadan direkt eline alır
+        if s.hero_charges[me] <= 0 or not s.discard:
+            return
+        top3 = s.discard[-3:]
+        best_rel = max(range(len(top3)), key=lambda idx: CARD_RANK.get(top3[idx], 0))
+        chosen = top3[best_rel]
+        min_rank = CARD_RANK["kart_cek"] if len(s.hand[me]) <= 2 else CARD_RANK["kefil"]
+        if CARD_RANK.get(chosen, 0) < min_rank:
+            return
+        abs_idx = len(s.discard) - len(top3) + best_rel
+        s.discard.pop(abs_idx)
+        s.hand[me].append(chosen)
+        s.hero_charges[me] -= 1
+        s.hero_used_turn[me] = True
+
+    elif hid == "diplomat":
+        # Yüksek getirili bir slot takası varsa hamle öncesi kullan
+        _bot_try_diplomat(s, me, 0.05)
 
     elif hid == "illuzyonist":
         if s.hero_charges[me] <= 0:
@@ -592,7 +779,7 @@ def bot_hero_pre_play(s, me):
 
 
 def bot_hero_post_play(s, me):
-    """Kart oynandıktan sonra kullanılabilecek kahraman yetenekleri (Koruyucu, Doktor)."""
+    """Kart oynandıktan sonra kullanılabilecek kahraman yetenekleri (Koruyucu, Doktor, Diplomat)."""
     if not s.heroes_enabled or s.hero_used_turn[me]:
         return
     hid = s.hero_id[me]
@@ -639,6 +826,10 @@ def bot_hero_post_play(s, me):
             s.extra_actions += 1
             s.play(me, best[0], best[1], True)
 
+    elif hid == "diplomat":
+        # Hamle sonrası taktik slot takası
+        _bot_try_diplomat(s, me, 0.02)
+
 
 def run_game(args):
     n, seed, rname, R = args
@@ -682,7 +873,7 @@ def run_game(args):
         if g.check_end():
             break
 
-        # Kahraman yeteneği (kart oynamadan önce: Dilekçi, İllüzyonist)
+        # Kahraman yeteneği (kart oynamadan önce: Dilekçi, Çöpçü, Diplomat, İllüzyonist)
         bot_hero_pre_play(g, me)
         if g.check_end():
             break
@@ -697,13 +888,19 @@ def run_game(args):
         if g.check_end():
             break
 
-        # Kahraman yeteneği (hamle sonrası: Koruyucu, Doktor +1 ek hamle)
+        # Kahraman yeteneği (hamle sonrası: Koruyucu, Doktor +1 ek hamle, Diplomat)
         bot_hero_post_play(g, me)
         if g.check_end():
             break
 
-        # İstifçi pasifi: durum veya hamle hakkından en az biri kullanılmazsa tur sonunda +1 kart çeker
-        if g.heroes_enabled and g.hero_id[me] == "istifci" and (not used_status or not used_action):
+        # İstifçi pasifi: durum veya hamle hakkından en az biri kullanılmazsa tur sonunda +1 kart çeker (elde en fazla 2 kez)
+        if (
+            g.heroes_enabled
+            and g.hero_id[me] == "istifci"
+            and g.hero_charges[me] > 0
+            and (not used_status or not used_action)
+        ):
+            g.hero_charges[me] -= 1
             g.draw(me, 1)
             if g.check_end():
                 break
@@ -736,7 +933,8 @@ def run_game(args):
 
 CAUSE_TR = {
     "hasar": "Hasar (doğrudan)", "cifte_hasar": "Çifte Hasar", "toplu_hasar": "Toplu Hasar",
-    "bomba": "Saatli Bomba", "fedai": "Fedai", "kefil": "Kefil", "paratoner": "Paratoner",
+    "kiskirt": "Kışkırt", "bomba": "Saatli Bomba", "fedai": "Fedai", "kefil": "Kefil",
+    "ikiz": "İkiz", "bumerang": "Bumerang", "paratoner": "Paratoner",
     "tuzak": "Tuzak (yansıma)", "deste_bitti": "Deste bitti", "zaman_asimi": "Zaman aşımı", "?": "?",
 }
 
@@ -846,7 +1044,7 @@ def main():
 
     sums = [summarize(rows, n, rn) for n in a.players for rn in rules]
     lines = []
-    lines.append("# Denge Simülasyon Raporu (v0.6 — 69 Kart & Kahramanlar)\n")
+    lines.append("# Denge Simülasyon Raporu (v0.7 — 77 Kart & 7 Kahraman)\n")
     lines.append(
         f"Her oyuncu sayısı ve kural seti için **{a.games}** oyun, botlar tek hamlelik ileri bakışla oynar "
         "(bkz. `tools/simulasyon.py`). Bu rapor betik tarafından üretilmiştir.\n"
@@ -913,7 +1111,11 @@ def main():
         )
 
     lines.append("\n## Oyunu bitiren neden (%)\n")
-    keys = ["bomba", "toplu_hasar", "fedai", "kefil", "paratoner", "tuzak", "hasar", "cifte_hasar", "deste_bitti", "zaman_asimi"]
+    keys = [
+        "bomba", "toplu_hasar", "fedai", "kefil", "ikiz", "bumerang",
+        "paratoner", "tuzak", "hasar", "cifte_hasar", "kiskirt",
+        "deste_bitti", "zaman_asimi",
+    ]
     lines.append("| Oyuncu | Kural | " + " | ".join(CAUSE_TR[k] for k in keys) + " |")
     lines.append("|---:|---|" + "---:|" * len(keys))
     for s in sums:

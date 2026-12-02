@@ -14,12 +14,12 @@ Bu oyun, klasik kart oyunlarının mantığını tersine çeviren **sosyal blöf
 ## 2. Oyun Sırası ve Tur Akışı
 Oyun **saat yönünde** ilerler. Sırası gelen oyuncu şu adımları sırasıyla uygular:
 
-1. **Sayaç Kontrolü:** Oyuncunun önünde *Saatli Bomba* varsa sayacı 1 ilerler (*Sustur* altındaysa ilerlemez). Süresi dolan bomba patlar.
+1. **Sayaç Kontrolü:** Oyuncunun önünde *Saatli Bomba* veya *Vadeli Çekim* varsa sayacı 1 ilerler (*Sustur* altındaysa ilerlemez). Süresi dolan kart tetiklenir.
 2. **Kart Çekme:** Desteden 1 kart çekilir.
 3. **Oynama Aşaması (İsteğe bağlı, oynama sırası serbest):**
    - En fazla **1 Durum Kartı** (boş bir slota açık/gizli yerleştirme **veya** kendi önündeki mevcut durum kartını çöpe atarak kaldırma)
    - En fazla **1 Hamle Kartı**
-4. **Tur Sonu:** Eldeki kart sayısı **5** ile sınırlandırılır (fazlası çöpe atılır). Sıra saat yönündeki oyuncuya geçer.
+4. **Tur Sonu:** Eldeki kart sayısı **5** ile sınırlandırılır (*İstifçi* kahramanında **6**; fazlası çöpe atılır). *İstifçi* pasifi bu turda Durum veya Hamle hakkından en az biri kullanılmadıysa +1 kart çektirir (elde en fazla 2 kez). Sıra saat yönündeki oyuncuya geçer.
 
 > **Tepki Kartı İstisnası:** *Yerine Çek* kartı, sıran olmasa bile masada herhangi bir oyuncuya hasar geldiği anda oynanabilir ve tur başına 1 hamle limitinden sayılmaz.
 >
@@ -43,14 +43,14 @@ Oyun **saat yönünde** ilerler. Sırası gelen oyuncu şu adımları sırasıyl
 
 ### Hazırlık Kuralı (Denge)
 - Yeni yerleştirilen bir durum kartı, **yerleştirildiği turun sonuna kadar tetiklenemez** (kart "hazırlanıyor" sayılır).
-- Böylece *Tuzak / Kefil / Paratoner / Fedai* koyup aynı tur *Hasar* oynayarak karşı hamleye fırsat vermeden kazanmak engellenir; masadaki herkes en az **1 tur** tepki verme şansı bulur.
-- Bu kural, açık oynamanın gerçek bir risk taşımasını sağlar: güçlü etki karşılığında rakiplere *Yok Et / Sustur / Takas / Aç* için zaman tanınır.
+- Böylece *Tuzak / Kefil / Paratoner / Fedai / İkiz / Bumerang* koyup aynı tur *Hasar* oynayarak karşı hamleye fırsat vermeden kazanmak engellenir; masadaki herkes en az **1 tur** tepki verme şansı bulur.
+- Bu kural, açık oynamanın gerçek bir risk taşımasını sağlar: güçlü etki karşılığında rakiplere *Yok Et / Sustur / Takas / Aç / Sorgu* için zaman tanınır.
 
 ### Kartların Yer Değiştirmesi (Takas ve Kaydır)
 - *Takas* veya *Kaydır* ile yer değiştiren durum kartları:
   - **Açık/gizli** durumunu korur (gizli kart takas edilirse yeni sahibi içeriği bilmez).
-  - *Saatli Bomba* **sayacını** kaldığı yerden korur.
-  - *Fedai* ve *Kefil* kartları **seçilmiş hedefini** korur, yalnızca kartın sahibi değişir.
+  - *Saatli Bomba* ve *Vadeli Çekim* **sayacını** kaldığı yerden korur.
+  - *Fedai*, *Kefil* ve *İkiz* kartları **seçilmiş hedefini** korur, yalnızca kartın sahibi değişir.
 - *Kaydır* oynandığında **boş slotlar** da saat yönünde kaymaya dahil olur.
 
 ---
@@ -77,12 +77,19 @@ Bir hasar olayı tetiklendiğinde kartlar şu sırayla kontrol edilir:
 ### Ters Kuralın Özel Durumları ve Çözümleri
 | Durum | Kural |
 |---|---|
-| **Kendine hasar yasağı** | *Hasar* ve *Çifte Hasar* yalnızca başka bir oyuncuya oynanabilir. Kendi canına doğrudan dokunan tek hamle kartı *Toplu Hasar*'dır. |
+| **Kendine hasar yasağı** | *Hasar* ve *Çifte Hasar* yalnızca başka bir oyuncuya oynanabilir. Kendi canına doğrudan dokunan tek hamle kartı *Toplu Hasar*'dır; ayrıca *Kışkırt* rakibi sana 1 hasar vermeye (veya 2 kart atmaya) zorlayabilir, *Bumerang* ise saldırı kartı oynadığında kendine hasar yansıtır. |
 | **Aynı anda ölüm** | Aynı hamlede birden fazla oyuncu 0 cana düşerse, **sırası olan oyuncu** kazanır. Sırası olan oyuncu ölenler arasında değilse, ondan başlayarak **saat yönünde ilk ölen** oyuncu kazanır (deste bitmesi ve *Fedai* durumları dahil). |
 | **Şifa ile sonsuz uzatma** | *Şifa* bir oyuncunun canını **en fazla 4'e** çıkarabilir. |
 | **Deste bitmesi** | Çöp yığını karıştırılıp yeni deste yapılır ve **herkes 1 can kaybeder** (oyunun kilitlenmesini önler). |
 | **Sustur süresi** | *Sustur* kartı, oynandığı andan itibaren sıra tekrar *Sustur*'u oynayan oyuncuya gelene kadar (**1 tam tur**) geçerlidir. Gizli kartı açmaz. |
 | **Toplu Hasar + Tuzak** | *Toplu Hasar* tek bir hedefe yönelik olmadığı için *Tuzak* kartını tetiklemez. |
+
+### Kahraman Modu (7 Kahraman)
+- İsteğe bağlı Kahraman Modu açıkken oyuncular her el başında **7 kahraman** arasından seçim yapar: *Koruyucu, İllüzyonist, Dilekçi, İstifçi, Doktor, Çöpçü, Diplomat*.
+- *İstifçi* pasif olarak el limitini 6'ya çıkarır ve Durum/Hamle haklarından en az birini kullanmadığı turların sonunda +1 kart çeker (**elde en fazla 2 kez**).
+- *İllüzyonist*, hedefsiz **7** durum kartından (*Saatli Bomba, Paratoner, Vadeli Çekim, Bumerang, Kalkan Duvarı, Tuzak, Sahte*) rastgele 2 olasılık görür.
+- *Çöpçü* çöp yığınındaki son 3 karttan 1'ini direkt eline alabilir (elde 1); *Diplomat* hamle hakkı harcamadan iki oyuncunun durum slotlarını takas edebilir (elde 1).
+- 77 kartlık güncel deste ve 7 kahramanın tam tablosu [`docs/deste-ve-kartlar.md`](deste-ve-kartlar.md) dosyasındadır.
 
 ---
 
@@ -100,7 +107,7 @@ Bir hasar olayı tetiklendiğinde kartlar şu sırayla kontrol edilir:
 - **Tema ve görsel tarz:** **Exploding Kittens 2** tarzında 2D **kalın siyah konturlu, canlı cel-shaded karikatür / çizgi film** stilinde tatlı ve komik koalalar. Her kartta kartın rolüne uygun kıyafet ve aksesuar giyen, abartılı ifadeli bir koala yer alır.
 - **Atmosfer ve ton:** Hafif, absürt ve şakacı çizgi film komedisi (ters kuralın gerilimi, tatlı/şapşal koala tepkileriyle dengelenir).
 - **Blöf Kartı (`Sahte`) Özel Kuralı:** `Sahte` kartında kesinlikle koala bulunmaz; yalnızca aynı çizgi film tarzında boş bir alan (boş okaliptüs dalı / boş zemin) gösterilir.
-- **Detaylı Rehber:** Tüm 20 kartın kostüm ve renk kodlaması [`docs/tema-ve-gorsel-tasarim.md`](tema-ve-gorsel-tasarim.md) dosyasında yer alır.
+- **Detaylı Rehber:** 27 benzersiz kartın (korunan 20 kart görseli + görsel bekleyen 7 yeni kart brief'i) kostüm ve renk kodlaması [`docs/tema-ve-gorsel-tasarim.md`](tema-ve-gorsel-tasarim.md) dosyasında yer alır.
 
 ## 7. Henüz Kararlaştırılmamış Konular (Sonraki Adımlar)
 - **Bot desteği:** Eksik oyuncu slotlarını yapay zeka doldursun mu?

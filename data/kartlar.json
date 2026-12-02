@@ -39,7 +39,7 @@
       "kefil",
       "fedai"
     ],
-    "total_cards": 69
+    "total_cards": 77
   },
   "action_cards": [
     {
@@ -249,7 +249,7 @@
         "has_koala": true,
         "costume": "Sarmal gözlüklü, laboratuvar önlüklü ve mor girdap portalı açan çılgın mucit koala",
         "accent_color": "#C5B4E3",
-        "art_path": null
+        "art_path": "assets/cards/kaotik_donusum.jpg"
       }
     },
     {
@@ -264,7 +264,37 @@
         "has_koala": true,
         "costume": "Altın çerçeveli sihirli el aynası tutan ve yansımasına göz kırpan oyuncu koala",
         "accent_color": "#F6D78B",
-        "art_path": null
+        "art_path": "assets/cards/kopyala.jpg"
+      }
+    },
+    {
+      "id": "sorgu",
+      "name": "Sorgu",
+      "count": 2,
+      "subtype": "info",
+      "target": "hidden_status_card",
+      "is_reaction": false,
+      "description": "Bir gizli durum kartının türünü tahmin et. Doğruysa kart yok olur ve sahibi +1 can alır; yanlışsa sen +1 can alırsın.",
+      "visual": {
+        "has_koala": true,
+        "costume": "Trençkot, fötr şapka ve masa lambasıyla sorgu masasında oturan dedektif koala",
+        "accent_color": "#F6D78B",
+        "art_path": "assets/cards/sorgu.jpg"
+      }
+    },
+    {
+      "id": "kiskirt",
+      "name": "Kışkırt",
+      "count": 2,
+      "subtype": "attack",
+      "target": "other_player",
+      "is_reaction": false,
+      "description": "Seçtiğin rakip ya sana 1 hasar verir ya da elinden 2 kart atar (elinde 2 kart yoksa hasar vermek zorundadır).",
+      "visual": {
+        "has_koala": true,
+        "costume": "Kırmızı pelerin, megafon ve alaycı gülümsemeyle rakibini kışkırtan muzip koala",
+        "accent_color": "#F4A28C",
+        "art_path": "assets/cards/kiskirt.jpg"
       }
     }
   ],
@@ -395,7 +425,39 @@
         "has_koala": true,
         "costume": "Cep saati ve minik kum saati tutarak sabırla bekleyen pastel yelekli koala",
         "accent_color": "#8EC5B6",
-        "art_path": null
+        "art_path": "assets/cards/vadeli_cekim.jpg"
+      }
+    },
+    {
+      "id": "ikiz",
+      "name": "İkiz",
+      "count": 2,
+      "placement": "self_only",
+      "can_play_open": true,
+      "can_play_hidden": true,
+      "open_effect": "Seçtiğin hedef hasar aldığında sen de aynı miktarda hasar alırsın (tek seferlik).",
+      "hidden_effect": "Seçtiğin hedef hasar aldığında sen 1 hasar alırsın (tek seferlik).",
+      "visual": {
+        "has_koala": true,
+        "costume": "Birbirine parlak kurdele ve minik zincirle bağlı aynı kazağı giyen ikiz koala",
+        "accent_color": "#8EC5B6",
+        "art_path": "assets/cards/ikiz.jpg"
+      }
+    },
+    {
+      "id": "bumerang",
+      "name": "Bumerang",
+      "count": 2,
+      "placement": "self_only",
+      "can_play_open": true,
+      "can_play_hidden": true,
+      "open_effect": "Bir saldırı kartı oynadığında kendine 2 hasar alırsın; Şifa oynarsan kendine de +1 can alırsın (tek seferlik).",
+      "hidden_effect": "Bir saldırı kartı oynadığında kendine 1 hasar alırsın (tek seferlik).",
+      "visual": {
+        "has_koala": true,
+        "costume": "Avustralya safari şapkası ve sırt çantasıyla dönüp geri gelen ahşap bumerang fırlatan koala",
+        "accent_color": "#8EC5B6",
+        "art_path": "assets/cards/bumerang.jpg"
       }
     }
   ]

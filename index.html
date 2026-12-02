@@ -373,6 +373,63 @@
       </div>
     </div>
 
+    <!-- Sorgu Guess Modal (Pick 1 of 10 Status Cards) -->
+    <div class="modal-backdrop" id="sorgu-modal">
+      <div class="modal sorgu-modal-card">
+        <div class="hero-pick-header">
+          <span class="soft-pill" id="sorgu-pill">🔍 SORGU — GİZLİ KART TAHMİNİ</span>
+          <h2 id="sorgu-title">🔍 Gizli Kartı Tahmin Et</h2>
+          <p id="sorgu-sub">
+            Doğru bilirsen kart yok olur ve sahibi +1 can alır; bilemezsen sen +1 can alırsın.
+          </p>
+        </div>
+        <div class="sorgu-grid" id="sorgu-grid"></div>
+        <div class="modal-actions">
+          <button type="button" id="btn-sorgu-cancel" class="btn-soft">İptal</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kışkırt Provoke Modal (Deal 1 Damage or Discard 2 Cards) -->
+    <div class="modal-backdrop" id="provoke-modal">
+      <div class="modal provoke-modal-card">
+        <div class="provoke-header">
+          <div class="react-header-row">
+            <span class="soft-pill" id="provoke-pill">🫵 KIŞKIRT — KARAR VER!</span>
+            <span class="react-countdown hidden" id="provoke-countdown">⏱ 10s</span>
+          </div>
+          <h2 id="provoke-title">🫵 Seni kışkırttı!</h2>
+          <p id="provoke-sub">Ya 1 hasar ver ya da elinden 2 kart seçip çöpe at.</p>
+        </div>
+        <div class="provoke-primary-action">
+          <button type="button" id="btn-provoke-damage" class="btn-danger provoke-dmg-btn">
+            💥 1 Hasar Ver
+          </button>
+        </div>
+        <div class="provoke-discard-section hidden" id="provoke-discard-section">
+          <div class="provoke-discard-label" id="provoke-discard-label"></div>
+          <div class="provoke-hand-grid" id="provoke-hand-grid"></div>
+          <div class="modal-actions">
+            <button type="button" id="btn-provoke-discard" class="btn-primary" disabled>
+              🗑️ Seçili 2 Kartı At
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Çöpçü Scavenge Modal (Pick 1 of up to 3 Discard Cards) -->
+    <div class="modal-backdrop" id="scavenge-modal">
+      <div class="modal discover-modal scavenge-modal-card">
+        <div class="hero-pick-header">
+          <span class="soft-pill" id="scavenge-pill">♻️ ÇÖPÇÜ — ÇÖPTEN TOPLA</span>
+          <h2 id="scavenge-title">♻️ Çöpten 1 Kart Al!</h2>
+          <p id="scavenge-sub">Çöp yığınındaki son kartlardan 1'ini doğrudan eline al.</p>
+        </div>
+        <div class="discover-grid" id="scavenge-grid"></div>
+      </div>
+    </div>
+
     <!-- Card Info Modal -->
     <div class="modal-backdrop" id="info-backdrop">
       <div class="modal">

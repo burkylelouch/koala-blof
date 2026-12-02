@@ -1,6 +1,6 @@
 # Tema, Sanat Yönetimi ve Kart Kostüm Rehberi
 
-Bu doküman, oyunun **tatlı, pastel ve masalsı koala** görsel kimliğini ve 20 benzersiz kartın illüstrasyon brief'lerini tanımlar.
+Bu doküman, oyunun **tatlı, pastel ve masalsı koala** görsel kimliğini ve 27 benzersiz kartın (mevcut 20 kart görseli + görsel bekleyen 7 yeni kart) illüstrasyon brief'lerini tanımlar.
 
 ---
 
@@ -32,9 +32,11 @@ Bu doküman, oyunun **tatlı, pastel ve masalsı koala** görsel kimliğini ve 2
 
 ---
 
-## 3. Kart Bazlı Koala Kostüm ve Sahne Rehberi (20 Benzersiz Kart)
+## 3. Kart Bazlı Koala Kostüm ve Sahne Rehberi (27 Benzersiz Kart)
 
-### A. Hamle Kartları (13 Kart)
+> **Görsel Varlık Durumu:** Mevcut 20 kart görseline (`assets/cards/*.jpg`) kesinlikle dokunulmaz. Yeni eklenen 7 kart (`kaotik_donusum`, `kopyala`, `sorgu`, `kiskirt`, `vadeli_cekim`, `ikiz`, `bumerang`) için görseller kullanıcı tarafından sağlanana kadar `data/kartlar.json` içinde `art_path: null` ve `src/cards.ts` içinde `img: ""` olarak yer alır.
+
+### A. Hamle Kartları (17 Kart)
 
 | ID | Kart Adı | Koala Kostümü ve Aksesuarları | Sahne / Poz |
 |---|---|---|---|
@@ -51,8 +53,12 @@ Bu doküman, oyunun **tatlı, pastel ve masalsı koala** görsel kimliğini ve 2
 | `hirsiz` | **Hırsız** | Siyah-beyaz çizgili kazak, minik göz maskesi ve bere takmış yaramaz koala | Parmak ucunda yürüyerek arkasında sakladığı parlayan bir kartla sıvışıyor. |
 | `kaydir` | **Kaydır** | Kondüktör şapkası, düdük ve yön tabelası taşıyan düzenli koala | Etrafta saat yönünde dönen pastel oklar arasında herkesi bir adım yana kaydırıyor. |
 | `sustur` | **Sustur** | Kütüphane görevlisi hırkası, gözlük ve kulak tıkacı/puf yastık taşıyan sakin koala | Parmağını dudağına götürüp "şşşt!" işareti yapıyor, etrafta sönen ses baloncukları. |
+| `kaotik_donusum` *(görsel bekleniyor)* | **Kaotik Dönüşüm** | Sarmal gözlüklü, laboratuvar önlüklü ve mor girdap portalı açan çılgın mucit koala | Etrafta uçuşan soru işaretleri arasında eski kartı mor portala atıp gizemli yeni bir kart çekiyor. |
+| `kopyala` *(görsel bekleniyor)* | **Kopyala** | Altın çerçeveli sihirli el aynası tutan ve yansımasına göz kırpan oyuncu koala | Sihirli aynanın içinden aynı pozdaki ikinci bir koala patisi uzanıp hamleyi birebir taklit ediyor. |
+| `sorgu` *(görsel bekleniyor)* | **Sorgu** | Trençkot, fötr şapka ve masa lambasıyla sorgu masasında oturan dedektif koala | Masanın üstündeki kapalı karta keskin lamba ışığı tutup tek kaşını kaldırarak sorgulayıcı bakıyor. |
+| `kiskirt` *(görsel bekleniyor)* | **Kışkırt** | Kırmızı pelerin, megafon ve alaycı gülümsemeyle rakibini kışkırtan muzip koala | Bir elinde kırmızı pelerini sallayıp diğer eliyle megafondan "hadi vur bakalım!" der gibi meydan okuyor. |
 
-### B. Durum Kartları (7 Kart)
+### B. Durum Kartları (10 Kart)
 
 | ID | Kart Adı | Koala Kostümü ve Aksesuarları | Sahne / Poz |
 |---|---|---|---|
@@ -63,6 +69,9 @@ Bu doküman, oyunun **tatlı, pastel ve masalsı koala** görsel kimliğini ve 2
 | `tuzak` | **Tuzak** | Orman izcisi şapkası, fular ve elinde yaylı yay/trambolin mekanizması olan kurnaz koala | Yaprakların altına gizlediği sevimli bir zıplatma/geri sektirme tuzağının yanında sinsice gülümsüyor. |
 | `kalkan_duvari` | **Kalkan Duvarı** | Pastel gümüş şövalye miğferi, pelerin ve üstünde okaliptüs armalı dev yuvarlak kalkan taşıyan koala | Kalkanının arkasından sadece kocaman sevimli gözleri ve kulakları görünüyor. |
 | `sahte` | **Sahte (Blöf)** | **KOALA YOK!** | Tamamen boş, güneşli, huzurlu bir pastel okaliptüs dalı / boş piknik minderi; havada süzülen birkaç yaprak ve boşluk hissi. |
+| `vadeli_cekim` *(görsel bekleniyor)* | **Vadeli Çekim** | Cep saati ve minik kum saati tutarak sabırla bekleyen pastel yelekli koala | Şirin bir bekleme bankında kum saatinin dolmasını izlerken arkasında parlayan kart destesi beliriyor. |
+| `ikiz` *(görsel bekleniyor)* | **İkiz** | Birbirine parlak kurdele ve minik zincirle bağlı aynı kazağı giyen ikiz koala | Birbirinin hareketini birebir aynalayan iki şapşal koala aynı anda irkilerek birbirine bakıyor. |
+| `bumerang` *(görsel bekleniyor)* | **Bumerang** | Avustralya safari şapkası ve sırt çantasıyla dönüp geri gelen ahşap bumerang fırlatan koala | Fırlattığı bumerang tam bir daire çizip kendi kafasının üstüne doğru dönerken panikle eğiliyor. |
 
 ---
 

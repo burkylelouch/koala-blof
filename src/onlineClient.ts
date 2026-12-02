@@ -65,6 +65,8 @@ export class OnlineClient {
           myHeroChoices: (raw.game.myHeroChoices ?? []) as HeroId[],
           pendingDiscover: raw.game.pendingDiscover ?? null,
           pendingIllusion: raw.game.pendingIllusion ?? null,
+          pendingScavenge: raw.game.pendingScavenge ?? null,
+          pendingProvoke: raw.game.pendingProvoke ?? null,
           pendingReact: raw.game.pendingReact ?? null,
           seats: (raw.game.seats || []).map((s: any) => ({
             ...s,
@@ -350,6 +352,18 @@ export class OnlineClient {
   async resolveIllusion(targetSeat: number) {
     if (!this.session) return;
     const res = await this.api("/api/illusion", { ...this.session, targetSeat });
+    if (res?.state) this.handleIncoming(res.state);
+  }
+
+  async resolveScavenge(choiceIdx: number) {
+    if (!this.session) return;
+    const res = await this.api("/api/scavenge", { ...this.session, choiceIdx });
+    if (res?.state) this.handleIncoming(res.state);
+  }
+
+  async resolveProvoke(choice: "damage" | "discard", cardIndices?: number[]) {
+    if (!this.session) return;
+    const res = await this.api("/api/provoke", { ...this.session, choice, cardIndices });
     if (res?.state) this.handleIncoming(res.state);
   }
 

@@ -14,8 +14,12 @@ export type CardId =
   | "sustur"
   | "kaotik_donusum"
   | "kopyala"
+  | "sorgu"
+  | "kiskirt"
   | "fedai"
   | "kefil"
+  | "ikiz"
+  | "bumerang"
   | "saatli_bomba"
   | "paratoner"
   | "tuzak"
@@ -23,7 +27,14 @@ export type CardId =
   | "sahte"
   | "vadeli_cekim";
 
-export type HeroId = "koruyucu" | "illuzyonist" | "dilekci" | "istifci" | "doktor";
+export type HeroId =
+  | "koruyucu"
+  | "illuzyonist"
+  | "dilekci"
+  | "istifci"
+  | "doktor"
+  | "copcu"
+  | "diplomat";
 
 export interface HeroDef {
   id: HeroId;
@@ -147,6 +158,22 @@ export interface PendingIllusionView {
   options: CardId[];
 }
 
+export interface PendingScavengeView {
+  seat: number;
+  options: CardId[];
+}
+
+export interface PendingProvokeView {
+  id: string;
+  caster: number;
+  casterName: string;
+  target: number;
+  targetName: string;
+  forMe: boolean;
+  canDiscard: boolean;
+  expiresAt: number;
+}
+
 export interface GameView {
   n: number;
   mySeat: number;
@@ -174,6 +201,8 @@ export interface GameView {
   myHeroChoices: HeroId[];
   pendingDiscover: PendingDiscoverView | null;
   pendingIllusion: PendingIllusionView | null;
+  pendingScavenge: PendingScavengeView | null;
+  pendingProvoke: PendingProvokeView | null;
   pendingReact: PendingReactView | null;
   seats: SeatView[];
 }
@@ -195,9 +224,11 @@ export type UiMode =
   | { type: "discard" }
   | { type: "status_owner"; cid: CardId; strong: boolean; valid: number[] }
   | { type: "action_target"; cid: CardId; valid: number[]; picked: number[]; copyOf?: CardId }
+  | { type: "sorgu_guess"; targetSeat: number; copyOf?: CardId }
   | { type: "hero_target"; heroId: HeroId; valid: number[] }
   | { type: "hero_dilekci_card" }
   | { type: "hero_illusion_slot"; options: CardId[]; valid: number[] }
+  | { type: "hero_diplomat_swap"; valid: number[]; picked: number[] }
   | null;
 
 export type VisualEvent =

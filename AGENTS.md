@@ -25,7 +25,7 @@ Bu belge, **Koala Blöf Online** (`koala-blof-online` v0.5) projesinde Antigravi
 - **Kural ve Arayüz Ayrımı:** Tüm oyun kuralları (oyun durumu, can/hasar hesaplaması, hasar öncelik sırası `paratoner → tuzak → kalkan_duvari → yerine_cek → kefil → fedai`, tur döngüsü, deste/el/atık/durum slotu yönetimi, kart efektleri, bot karar mantığı) UI ve 3D sahneden **tamamen ayrı**, **deterministik** ve **bağımsız test edilebilir** olmalıdır.
 - **Tek Yönlü Veri Akışı:** UI katmanı (`src/main.ts`, `src/scene/CozyTableScene.ts`) yalnızca `RoomStateView` / `GameView` durumunu okur, `VisualEvent` olaylarını görselleştirir ve kullanıcı eylemlerini `SoloEngine` veya `OnlineClient` üzerinden iletir; kendi içinde oyun kuralı veya hasar/kazanan hesabı yapmaz.
 - **Kural ve Veri Tutarlılığı:** Solo motor (`src/soloEngine.ts`) ile çok oyunculu sunucu (`server/index.js`) aynı kural setini uygulamalıdır. Kart tanımları `data/kartlar.json` kaynak alınarak `src/cards.ts` ve `server/index.js` (`CARD_DEFS`) arasında senkron tutulmalıdır.
-- **Korunan Görsel Varlıklar (`assets/cards/**`):** Mevcut 20 kart görseline (`assets/cards/*.jpg`) Koordinatör dahil **hiçbir agent hiçbir şekilde dokunamaz** (değiştirme, üzerine yazma, yeniden adlandırma, silme veya yeni görsel üretip kaydetme yasaktır). Yeni bir kart veya görsel ihtiyacı doğduğunda, ilgili agent bunu kullanıcıya açıkça raporlar ve görselin kullanıcı tarafından sağlanmasını bekler.
+- **Korunan Görsel Varlıklar (`assets/cards/**`):** Mevcut kart görsellerini (`assets/cards/*.jpg`) **silmek, düzenlemek, üzerine yazmak veya yeniden adlandırmak kesinlikle yasaktır** (Koordinatör dahil hiçbir agent mevcut dosyalara dokunamaz). Yalnızca henüz görseli bulunmayan **yeni kartlar için** mevcut kartların çizgi film tarzında yeni görsel dosyası **eklenebilir** (`assets/cards/<yeni_id>.jpg`); ekleme öncesinde hedef dosya adının zaten var olmadığı mutlaka doğrulanmalıdır.
 
 ---
 
@@ -94,7 +94,7 @@ Yeni bir özellik, mekanik değişikliği, yeni kart seti veya birden fazla katm
   - `docs/denge-analizi.md`
 - **Kesin Sınırlar:**
   - Motor kural kodu (`src/soloEngine.ts`, `server/index.js`), arayüz/sahne kodu (`src/main.ts`, `src/scene/**`) ve kart görselleri (`assets/cards/**`) üzerine **dokunmaz**.
-  - Yeni bir `CardId` eklendiğinde, mevcut şema değiştiğinde veya yeni bir kart görseline ihtiyaç duyulduğunda bunu Koordinatöre/kullanıcıya bildirir (görsel dosyası oluşturmaz veya mevcut 20 görsele müdahale etmez).
+  - Yeni bir `CardId` eklendiğinde veya mevcut şema değiştiğinde bunu Koordinatöre bildirir; `assets/cards/**` içindeki mevcut görselleri silemez, düzenleyemez veya üzerine yazamaz.
 
 ### 4. `qa-tester` (Test & Hata Ayıklama Agent'ı)
 - **Sorumluluklar:**
@@ -111,8 +111,8 @@ Yeni bir özellik, mekanik değişikliği, yeni kart seti veya birden fazla katm
 - `src/types.ts` — Tüm katmanların paylaştığı tip sözleşmeleri (`CardId`, `CardDef`, `GameConfig`, `GameView`, `RoomStateView`, `UiMode`, `VisualEvent`).
 - `package.json`, `tsconfig.json`, `vite.config.ts`, `AGENTS.md` — Proje yapılandırması ve çalışma kuralları.
 
-### Salt Okunur / Korunan Dosyalar (Hiçbir Agent Dokunamaz)
-- `assets/cards/**` — Mevcut 20 kart görseli kesinlikle değiştirilemez, silinemez, yeniden adlandırılamaz veya üzerine yazılamaz. Yeni kart/görsel gerektiğinde yalnızca kullanıcıya ihtiyaç (beklenen dosya adı, kart konusu/kostüm önerisi vb.) bildirilir.
+### Korunan Dosyalar (`assets/cards/**` — Sadece Yeni Ekleme İzni)
+- `assets/cards/**` — Mevcut kart görselleri kesinlikle **düzenlenemez, silinemez, yeniden adlandırılamaz veya üzerine yazılamaz**. Yalnızca henüz görseli bulunmayan yeni kartlar için (mevcut dosyalara dokunmadan) yeni kart görseli eklenebilir.
 
 ---
 

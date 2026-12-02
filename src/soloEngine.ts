@@ -1,4 +1,4 @@
-import { BOT_NAMES, CARD_DEFS, DISCARD_ORDER, HAND_LIMIT } from "./cards";
+import { BOT_NAMES, CARD_DEFS, DISCARD_ORDER, HAND_LIMIT, HERO_DEFS, HERO_IDS } from "./cards";
 import type {
   CardId,
   GameConfig,
@@ -7,6 +7,7 @@ import type {
   PendingDiscoverView,
   PendingReactTarget,
   PendingReactView,
+  PendingScavengeView,
   RoomStateView,
   SlotView,
   VisualEvent,
@@ -14,6 +15,13 @@ import type {
 
 const REACT_TIMEOUT_MS = 5000;
 const REACT_MIN_DELAY_MS = 1200;
+const PROVOKE_TIMEOUT_MS = 15000;
+
+const STATUS_IDS = new Set<CardId>(
+  Object.values(CARD_DEFS)
+    .filter((d) => d.group === "status")
+    .map((d) => d.id)
+);
 
 interface RawHit {
   v: number;
@@ -48,24 +56,6 @@ interface PendingReactState {
   resolve: (responses: Map<number, number[]>) => void;
 }
 
-const HERO_POOL: HeroId[] = ["koruyucu", "illuzyonist", "dilekci", "istifci", "doktor"];
-
-const HERO_INITIAL_CHARGES: Record<HeroId, number> = {
-  koruyucu: 1,
-  illuzyonist: 2,
-  dilekci: 1,
-  istifci: 0,
-  doktor: 1,
-};
-
-const HERO_NAMES: Record<HeroId, string> = {
-  koruyucu: "Koruyucu",
-  illuzyonist: "İllüzyonist",
-  dilekci: "Dilekçi",
-  istifci: "İstifçi",
-  doktor: "Doktor",
-};
-
 const ILLUSION_POOL: CardId[] = [
   "saatli_bomba",
   "paratoner",
@@ -73,7 +63,18 @@ const ILLUSION_POOL: CardId[] = [
   "kalkan_duvari",
   "tuzak",
   "sahte",
+  "bumerang",
 ];
+
+interface PendingProvokeState {
+  id: string;
+  caster: number;
+  casterName: string;
+  target: number;
+  targetName: string;
+  canDiscard: boolean;
+  expiresAt: number;
+}
 
 interface StatusCardState {
   id: CardId;
@@ -123,6 +124,8 @@ interface SoloGameState {
   heroBarrier: ({ placer: number } | null)[];
   pendingDiscover: PendingDiscoverView | null;
   pendingIllusion: { seat: number; options: CardId[]; realCid: CardId } | null;
+  pendingScavenge: PendingScavengeView | null;
+  pendingProvoke: PendingProvokeState | null;
 }
 
 interface SimView {
@@ -163,6 +166,8 @@ export class SoloEngine {
   private pauseResolvers: (() => void)[] = [];
   private reactSeq = 0;
   private pendingReact: PendingReactState | null = null;
+  private provokeSeq = 0;
+  private provokeWaiter: { promise: Promise<void>; resolve: () => void } | null = null;
 
   private onStateChange: (state: RoomStateView) => void;
   private onVisualEvent: (ev: VisualEvent) => void;
@@ -194,6 +199,17 @@ export class SoloEngine {
     }
   }
 
+  private clearPendingProvoke() {
+    if (this.G) {
+      this.G.pendingProvoke = null;
+    }
+    if (this.provokeWaiter) {
+      const w = this.provokeWaiter;
+      this.provokeWaiter = null;
+      w.resolve();
+    }
+  }
+
   destroy() {
     if (this.botTimer !== null) {
       window.clearTimeout(this.botTimer);
@@ -202,6 +218,7 @@ export class SoloEngine {
     this.paused = false;
     this.pauseResolvers.forEach((r) => r());
     this.pauseResolvers = [];
+    this.clearPendingProvoke();
     this.G = null;
     this.clearPendingReact();
   }
@@ -320,6 +337,7 @@ export class SoloEngine {
       this.botTimer = null;
     }
     this.clearPendingReact();
+    this.clearPendingProvoke();
 
     const n = this.playerCount;
     const names = ["Sen", ...BOT_NAMES.slice(0, n - 1)];
@@ -357,12 +375,12 @@ export class SoloEngine {
 
     if (this.cfg.heroesEnabled) {
       for (let i = 0; i < n; i++) {
-        const pool = this.shuffle([...HERO_POOL]);
+        const pool = this.shuffle([...HERO_IDS]);
         heroChoices[i] = [pool[0], pool[1]];
         if (i !== humanSeat) {
           const chosen = heroChoices[i][0];
           heroId[i] = chosen;
-          heroCharges[i] = HERO_INITIAL_CHARGES[chosen];
+          heroCharges[i] = HERO_DEFS[chosen].maxCharges;
         }
       }
       heroPickPhase = humanSeat >= 0 && heroId[humanSeat] === null;
@@ -405,6 +423,8 @@ export class SoloEngine {
       heroBarrier: Array(n).fill(null),
       pendingDiscover: null,
       pendingIllusion: null,
+      pendingScavenge: null,
+      pendingProvoke: null,
     };
 
     CARD_DEFS.toplu_hasar.desc = `Oynayan dahil herkes ${this.cfg.dmgToplu} hasar alır.`;
@@ -424,9 +444,9 @@ export class SoloEngine {
     if (!G.heroChoices[me].includes(heroId)) return;
 
     G.heroId[me] = heroId;
-    G.heroCharges[me] = HERO_INITIAL_CHARGES[heroId];
+    G.heroCharges[me] = HERO_DEFS[heroId].maxCharges;
     G.heroPickPhase = false;
-    this.log(`🦸 ${G.names[me]} kahramanını seçti: ${HERO_NAMES[heroId]}.`, "turn");
+    this.log(`🦸 ${G.names[me]} kahramanını seçti: ${HERO_DEFS[heroId].name}.`, "turn");
     this.emitState();
     void this.beginTurn();
   }
@@ -440,6 +460,9 @@ export class SoloEngine {
       G.heroPickPhase ||
       G.pendingDiscover ||
       G.pendingIllusion ||
+      G.pendingScavenge ||
+      G.pendingProvoke ||
+      this.pendingReact ||
       G.awaitingDiscard
     )
       return;
@@ -482,6 +505,9 @@ export class SoloEngine {
       G.heroPickPhase ||
       G.pendingDiscover ||
       G.pendingIllusion ||
+      G.pendingScavenge ||
+      G.pendingProvoke ||
+      this.pendingReact ||
       G.awaitingDiscard
     ) {
       return false;
@@ -598,12 +624,89 @@ export class SoloEngine {
       return true;
     }
 
+    if (hid === "copcu") {
+      if (G.heroCharges[me] <= 0 || G.discard.length === 0) return false;
+      const options = G.discard.slice(-3).reverse();
+      if (me === G.human) {
+        G.pendingScavenge = { seat: me, options };
+        this.log(`♻️ ${G.names[me]} (Çöpçü) çöpteki son kartları inceliyor...`);
+        this.emitState();
+        return true;
+      }
+      const rawIdx = Number(arg);
+      const choiceIdx =
+        Number.isInteger(rawIdx) && rawIdx >= 0 && rawIdx < options.length ? rawIdx : 0;
+      const chosen = options[choiceIdx];
+      const startIdx = Math.max(0, G.discard.length - 3);
+      for (let i = G.discard.length - 1; i >= startIdx; i--) {
+        if (G.discard[i] === chosen) {
+          G.discard.splice(i, 1);
+          break;
+        }
+      }
+      G.hand[me].push(chosen);
+      G.heroCharges[me] -= 1;
+      G.heroUsedThisTurn[me] = true;
+      this.onVisualEvent({ type: "draw", seat: me, count: 1 });
+      this.onVisualEvent({
+        type: "announce",
+        text: `${G.names[me]} (Çöpçü) çöpten ${CARD_DEFS[chosen].name} kartını geri aldı!`,
+        cid: chosen,
+        tone: "info",
+      });
+      this.log(`♻️ ${G.names[me]} (Çöpçü) çöpten ${CARD_DEFS[chosen].name} kartını geri aldı!`);
+      this.emitState();
+      return true;
+    }
+
+    if (hid === "diplomat") {
+      if (G.heroCharges[me] <= 0) return false;
+      if (!Array.isArray(arg) || arg.length !== 2) return false;
+      const seatA = Number(arg[0]);
+      const seatB = Number(arg[1]);
+      if (
+        !Number.isInteger(seatA) ||
+        !Number.isInteger(seatB) ||
+        seatA < 0 ||
+        seatA >= G.n ||
+        seatB < 0 ||
+        seatB >= G.n ||
+        seatA === seatB ||
+        (G.slot[seatA] === null && G.slot[seatB] === null)
+      ) {
+        return false;
+      }
+      [G.slot[seatA], G.slot[seatB]] = [G.slot[seatB], G.slot[seatA]];
+      G.heroCharges[me] -= 1;
+      G.heroUsedThisTurn[me] = true;
+      this.onVisualEvent({ type: "swap", seatA, seatB });
+      this.onVisualEvent({
+        type: "announce",
+        text: `${G.names[me]} (Diplomat): ${G.names[seatA]} ↔ ${G.names[seatB]} takas!`,
+        tone: "info",
+      });
+      this.log(
+        `🤝 ${G.names[me]} (Diplomat), ${G.names[seatA]} ↔ ${G.names[seatB]} slotlarını takas etti!`
+      );
+      this.emitState();
+      return true;
+    }
+
     return false;
   }
 
   resolveDiscover(choiceIdx: number) {
     const G = this.G;
-    if (!G || !G.pendingDiscover || G.pendingDiscover.seat !== G.human) return;
+    if (
+      !G ||
+      !G.pendingDiscover ||
+      G.pendingDiscover.seat !== G.human ||
+      G.winner !== null ||
+      G.busy ||
+      G.pendingProvoke ||
+      this.pendingReact
+    )
+      return;
     const { options } = G.pendingDiscover;
     if (!Number.isInteger(choiceIdx) || choiceIdx < 0 || choiceIdx >= options.length) return;
     const chosen = options[choiceIdx];
@@ -621,12 +724,41 @@ export class SoloEngine {
   resolveIllusion(targetSeat: number) {
     const G = this.G;
     if (!G || !G.pendingIllusion || G.pendingIllusion.seat !== G.human) return;
-    if (G.winner !== null || G.busy) return;
+    if (G.winner !== null || G.busy || G.pendingProvoke || this.pendingReact) return;
     if (!Number.isInteger(targetSeat) || targetSeat < 0 || targetSeat >= G.n) return;
     if (G.slot[targetSeat] !== null) return;
     const { options, realCid } = G.pendingIllusion;
     G.pendingIllusion = null;
     this.placeIllusionCard(G.human, targetSeat, options, realCid);
+  }
+
+  resolveScavenge(choiceIdx: number) {
+    const G = this.G;
+    if (!G || !G.pendingScavenge || G.pendingScavenge.seat !== G.human) return;
+    if (G.winner !== null || G.busy || G.pendingProvoke || this.pendingReact) return;
+    const { options } = G.pendingScavenge;
+    if (!Number.isInteger(choiceIdx) || choiceIdx < 0 || choiceIdx >= options.length) return;
+    const chosen = options[choiceIdx];
+    const startIdx = Math.max(0, G.discard.length - 3);
+    for (let i = G.discard.length - 1; i >= startIdx; i--) {
+      if (G.discard[i] === chosen) {
+        G.discard.splice(i, 1);
+        break;
+      }
+    }
+    G.hand[G.human].push(chosen);
+    G.heroCharges[G.human] -= 1;
+    G.heroUsedThisTurn[G.human] = true;
+    G.pendingScavenge = null;
+    this.onVisualEvent({ type: "draw", seat: G.human, count: 1 });
+    this.onVisualEvent({
+      type: "announce",
+      text: `Çöpçü ile çöpten ${CARD_DEFS[chosen].name} kartını geri aldın!`,
+      cid: chosen,
+      tone: "info",
+    });
+    this.log(`♻️ Çöpçü ile çöpten ${CARD_DEFS[chosen].name} kartını geri aldın!`);
+    this.emitState();
   }
 
   private drawCards(p: number, k: number) {
@@ -684,6 +816,7 @@ export class SoloEngine {
         G.winner = p;
         G.cause = G.lastCause[p] || "hasar";
         G.busy = false;
+        this.clearPendingProvoke();
         const wName = G.names[p];
         this.lobbyScores[wName] = (this.lobbyScores[wName] || 0) + 1;
         this.nextStarterName = wName;
@@ -710,6 +843,8 @@ export class SoloEngine {
     G.awaitingDiscard = false;
     G.pendingDiscover = null;
     G.pendingIllusion = null;
+    G.pendingScavenge = null;
+    this.clearPendingProvoke();
     G.heroUsedThisTurn[me] = false;
     G.busy = true;
 
@@ -1118,6 +1253,7 @@ export class SoloEngine {
     }
 
     // Stage C — Apply Remaining Damage
+    const ikizHits: RawHit[] = [];
     for (const hit of pendingHits) {
       if (cancelledHitIndices.has(hit.hitIdx)) continue;
       const before = G.hp[hit.victim];
@@ -1128,6 +1264,39 @@ export class SoloEngine {
         `💥 ${G.names[hit.victim]} ${hit.amt} hasar aldı (${before} → ${Math.max(0, G.hp[hit.victim])} can).`,
         "hit"
       );
+      if (hit.amt > 0) {
+        for (let off = 1; off < n; off++) {
+          const k = (hit.victim + off) % n;
+          const c = G.slot[k];
+          if (c && c.id === "ikiz" && this.isActive(c) && c.target === hit.victim) {
+            c.visible = true;
+            c.spent = true;
+            const dmgIkiz = c.strong ? hit.amt : 1;
+            this.onVisualEvent({ type: "reveal_slot", seat: k, cid: "ikiz" });
+            this.onVisualEvent({
+              type: "announce",
+              text: `${G.names[k]}'nin İkiz'i tetiklendi! (${dmgIkiz} hasar)`,
+              cid: "ikiz",
+              tone: "hit",
+            });
+            this.log(
+              `🔗 ${G.names[k]} önündeki İkiz tetiklendi! (${G.names[hit.victim]} hasar aldı → ${G.names[k]} ${dmgIkiz} hasar)`,
+              "hit"
+            );
+            ikizHits.push({
+              v: k,
+              amt: dmgIkiz,
+              att: null,
+              single: false,
+              cause: "ikiz",
+              nocap: false,
+            });
+          }
+        }
+      }
+    }
+    if (ikizHits.length > 0) {
+      await this.resolveHitsBatch(ikizHits, ikizHits.length > 1);
     }
   }
 
@@ -1180,7 +1349,136 @@ export class SoloEngine {
     if (effCid === "hirsiz") {
       return typeof arg === "number" && arg >= 0 && arg < G.n && arg !== me && G.hand[arg].length > 0;
     }
+    if (effCid === "sorgu") {
+      return (
+        Boolean(arg) &&
+        typeof arg === "object" &&
+        Number.isInteger(arg.target) &&
+        arg.target >= 0 &&
+        arg.target < G.n &&
+        Boolean(G.slot[arg.target]) &&
+        !G.slot[arg.target]!.visible &&
+        typeof arg.guess === "string" &&
+        STATUS_IDS.has(arg.guess as CardId)
+      );
+    }
+    if (effCid === "kiskirt") {
+      return Number.isInteger(arg) && arg >= 0 && arg < G.n && arg !== me;
+    }
     return true;
+  }
+
+  private pickTwoWorstCardIndices(hand: CardId[]): [number, number] {
+    const ranked = hand.map((cid, idx) => {
+      const r = DISCARD_ORDER.indexOf(cid);
+      return { idx, rank: r >= 0 ? r : 999 };
+    });
+    ranked.sort((a, b) => a.rank - b.rank || a.idx - b.idx);
+    return [ranked[0].idx, ranked[1].idx];
+  }
+
+  private botShouldProvokeDamage(targetSeat: number, caster: number): boolean {
+    const vBase = this.makeView(targetSeat);
+    const vDmg = this.makeView(targetSeat);
+    this.dryHit(vDmg, caster, 1, targetSeat, true);
+    return this.evalView(vDmg, targetSeat) >= this.evalView(vBase, targetSeat) - 0.075;
+  }
+
+  private applyProvokeDiscard(targetSeat: number, caster: number, indices: [number, number]) {
+    const G = this.G!;
+    const sorted = [...indices].sort((a, b) => b - a);
+    const discardedNames: string[] = [];
+    for (const idx of sorted) {
+      const [cid] = G.hand[targetSeat].splice(idx, 1);
+      G.discard.push(cid);
+      discardedNames.push(CARD_DEFS[cid].name);
+      this.onVisualEvent({ type: "discard", seat: targetSeat, cid });
+    }
+    this.onVisualEvent({
+      type: "announce",
+      text: `${G.names[targetSeat]}, ${G.names[caster]}'nin Kışkırt'ına karşılık 2 kart attı.`,
+      cid: "kiskirt",
+      tone: "info",
+    });
+    this.log(
+      `🃏 ${G.names[targetSeat]}, ${G.names[caster]}'nin Kışkırt'ına karşılık 2 kart attı (${discardedNames.join(", ")}).`
+    );
+  }
+
+  private consumeBumerangAttack(me: number): RawHit | null {
+    const G = this.G!;
+    const bc = G.slot[me];
+    if (bc && bc.id === "bumerang" && this.isActive(bc)) {
+      bc.visible = true;
+      bc.spent = true;
+      const dmg = bc.strong ? 2 : 1;
+      this.onVisualEvent({ type: "reveal_slot", seat: me, cid: "bumerang" });
+      this.onVisualEvent({
+        type: "announce",
+        text: `${G.names[me]} önündeki Bumerang geri tepti! (${dmg} hasar)`,
+        cid: "bumerang",
+        tone: "hit",
+      });
+      this.log(`🪃 ${G.names[me]} önündeki Bumerang geri tepti! (${dmg} hasar)`, "hit");
+      return { v: me, amt: dmg, att: null, single: false, cause: "bumerang", nocap: false };
+    }
+    return null;
+  }
+
+  async resolveProvoke(choice: "damage" | "discard", cardIndices?: number[]) {
+    const G = this.G;
+    if (!G || !G.pendingProvoke || G.winner !== null || G.busy || this.pendingReact) return;
+    if (G.pendingProvoke.target !== G.human) return;
+    if (choice !== "damage" && choice !== "discard") return;
+
+    const { caster, target } = G.pendingProvoke;
+
+    if (choice === "discard") {
+      if (G.hand[target].length < 2) return;
+      let picked: [number, number];
+      if (cardIndices !== undefined && cardIndices !== null) {
+        if (!Array.isArray(cardIndices) || cardIndices.length !== 2) return;
+        const i0 = Number(cardIndices[0]);
+        const i1 = Number(cardIndices[1]);
+        if (
+          !Number.isInteger(i0) ||
+          !Number.isInteger(i1) ||
+          i0 === i1 ||
+          i0 < 0 ||
+          i0 >= G.hand[target].length ||
+          i1 < 0 ||
+          i1 >= G.hand[target].length
+        ) {
+          return;
+        }
+        picked = [i0, i1];
+      } else {
+        picked = this.pickTwoWorstCardIndices(G.hand[target]);
+      }
+      G.pendingProvoke = null;
+      this.applyProvokeDiscard(target, caster, picked);
+      this.emitState();
+      if (this.provokeWaiter) {
+        const w = this.provokeWaiter;
+        this.provokeWaiter = null;
+        w.resolve();
+      }
+      return;
+    }
+
+    G.pendingProvoke = null;
+    G.busy = true;
+    this.log(`😤 ${G.names[target]} kışkırtıldı ve ${G.names[caster]}'ye 1 hasar vurdu!`, "hit");
+    await this.applyHit(caster, 1, target, true, "kiskirt");
+    if (!this.G || this.G !== G) return;
+    this.cleanupSlots();
+    G.busy = false;
+    if (!this.checkEnd()) this.emitState();
+    if (this.provokeWaiter) {
+      const w = this.provokeWaiter;
+      this.provokeWaiter = null;
+      w.resolve();
+    }
   }
 
   async playCard(cid: CardId | "_clear_slot", arg: any) {
@@ -1192,6 +1490,9 @@ export class SoloEngine {
       G.heroPickPhase ||
       G.pendingDiscover ||
       G.pendingIllusion ||
+      G.pendingScavenge ||
+      G.pendingProvoke ||
+      this.pendingReact ||
       G.cur !== G.human ||
       G.awaitingDiscard
     )
@@ -1286,7 +1587,12 @@ export class SoloEngine {
     }
     G.playedAnyCardThisTurn = true;
 
-    const targetSeat = typeof arg === "number" ? arg : null;
+    const targetSeat =
+      typeof arg === "number"
+        ? arg
+        : arg && typeof arg === "object" && typeof arg.target === "number"
+        ? arg.target
+        : null;
     this.onVisualEvent({ type: "play_action", seat: me, cid, targetSeat });
     if (cid === "kopyala") {
       this.log(`🪞 ${G.names[me]} Kopyala ile ${CARD_DEFS[effectiveCid].name} kartını kopyaladı!`);
@@ -1295,12 +1601,18 @@ export class SoloEngine {
     if (effectiveCid === "hasar") {
       this.log(`⚔️ ${G.names[me]} → ${G.names[arg]} (Hasar: 2)`);
       this.onVisualEvent({ type: "announce", text: `${G.names[me]} → ${G.names[arg]} (Hasar: 2)`, cid: effectiveCid, tone: "hit" });
-      await this.applyHit(arg, 2, me, true, "hasar");
+      const rawHits: RawHit[] = [{ v: arg, amt: 2, att: me, single: true, cause: "hasar", nocap: false }];
+      const bumHit = this.consumeBumerangAttack(me);
+      if (bumHit) rawHits.push(bumHit);
+      await this.resolveHitsBatch(rawHits, rawHits.length > 1);
       if (!this.G || this.G !== G) return;
     } else if (effectiveCid === "cifte_hasar") {
       this.log(`⚔️ ${G.names[me]} → ${G.names[arg]} (Çifte Hasar: 3)`);
       this.onVisualEvent({ type: "announce", text: `${G.names[me]} → ${G.names[arg]} (Çifte Hasar: 3)`, cid: effectiveCid, tone: "hit" });
-      await this.applyHit(arg, 3, me, true, "cifte_hasar");
+      const rawHits: RawHit[] = [{ v: arg, amt: 3, att: me, single: true, cause: "cifte_hasar", nocap: false }];
+      const bumHit = this.consumeBumerangAttack(me);
+      if (bumHit) rawHits.push(bumHit);
+      await this.resolveHitsBatch(rawHits, rawHits.length > 1);
       if (!this.G || this.G !== G) return;
     } else if (effectiveCid === "toplu_hasar") {
       this.log(`🌩️ ${G.names[me]} Toplu Hasar (${this.cfg.dmgToplu}) oynadı!`);
@@ -1316,6 +1628,8 @@ export class SoloEngine {
           nocap: false,
         });
       }
+      const bumHit = this.consumeBumerangAttack(me);
+      if (bumHit) rawHits.push(bumHit);
       await this.resolveHitsBatch(rawHits, true);
       if (!this.G || this.G !== G) return;
     } else if (effectiveCid === "sifa") {
@@ -1324,6 +1638,26 @@ export class SoloEngine {
       this.onVisualEvent({ type: "heal", seat: arg, amount: 1 });
       this.onVisualEvent({ type: "announce", text: `${G.names[me]}, ${G.names[arg]}'ye Şifa attı (+1 can)`, cid: effectiveCid, tone: "info" });
       this.log(`💚 ${G.names[me]}, ${G.names[arg]}'ye Şifa attı (${b} → ${G.hp[arg]}).`);
+      const bc = G.slot[me];
+      if (bc && bc.id === "bumerang" && this.isActive(bc) && bc.strong) {
+        bc.visible = true;
+        bc.spent = true;
+        const bBefore = G.hp[me];
+        G.hp[me] = Math.min(this.cfg.maxHp, G.hp[me] + 1);
+        this.onVisualEvent({ type: "reveal_slot", seat: me, cid: "bumerang" });
+        if (G.hp[me] > bBefore) {
+          this.onVisualEvent({ type: "heal", seat: me, amount: G.hp[me] - bBefore });
+        }
+        this.onVisualEvent({
+          type: "announce",
+          text: `${G.names[me]} önündeki Açık Bumerang Şifa'yı geri yansıttı! (+1 can)`,
+          cid: "bumerang",
+          tone: "info",
+        });
+        this.log(
+          `🪃 ${G.names[me]} önündeki Açık Bumerang Şifa'yı geri yansıttı! (${bBefore} → ${G.hp[me]} can)`
+        );
+      }
     } else if (effectiveCid === "kart_cek") {
       this.drawCards(me, 2);
       this.onVisualEvent({ type: "announce", text: `${G.names[me]} 2 kart çekti`, cid: effectiveCid, tone: "info" });
@@ -1456,6 +1790,99 @@ export class SoloEngine {
           me === G.human ? ` (${CARD_DEFS[st].name})` : ""
         }.`
       );
+    } else if (effectiveCid === "sorgu") {
+      const { target, guess } = arg as { target: number; guess: CardId };
+      const sc = G.slot[target];
+      if (sc && sc.id === guess) {
+        sc.visible = true;
+        sc.spent = true;
+        const before = G.hp[target];
+        G.hp[target] = Math.min(this.cfg.maxHp, G.hp[target] + 1);
+        this.onVisualEvent({ type: "reveal_slot", seat: target, cid: sc.id });
+        if (G.hp[target] > before) {
+          this.onVisualEvent({ type: "heal", seat: target, amount: G.hp[target] - before });
+        }
+        this.onVisualEvent({
+          type: "announce",
+          text: `${G.names[me]} Sorgu'da bildi: ${CARD_DEFS[sc.id].name}! ${G.names[target]}'nin kartı yok oldu (+1 can).`,
+          cid: sc.id,
+          tone: "reveal",
+        });
+        this.log(
+          `🕵️ ${G.names[me]} Sorgu ile ${G.names[target]} önündeki kartı BİLDİ (${CARD_DEFS[sc.id].name})! Kart yok edildi ve ${G.names[target]} +1 can aldı (${before} → ${G.hp[target]}).`
+        );
+      } else {
+        const before = G.hp[me];
+        G.hp[me] = Math.min(this.cfg.maxHp, G.hp[me] + 1);
+        if (G.hp[me] > before) {
+          this.onVisualEvent({ type: "heal", seat: me, amount: G.hp[me] - before });
+        }
+        this.onVisualEvent({
+          type: "announce",
+          text: `${G.names[me]} Sorgu'da yanıldı (${CARD_DEFS[guess].name})! +1 can aldı.`,
+          cid: "sorgu",
+          tone: "info",
+        });
+        this.log(
+          `🕵️ ${G.names[me]} Sorgu ile ${G.names[target]} için "${CARD_DEFS[guess].name}" tahmin etti ama YANILDI! ${G.names[me]} +1 can aldı (${before} → ${G.hp[me]}).`
+        );
+      }
+    } else if (effectiveCid === "kiskirt") {
+      const target: number = arg;
+      if (G.hand[target].length < 2) {
+        this.log(
+          `😤 ${G.names[me]}, ${G.names[target]}'yi Kışkırttı! Yeterli kartı yok, zorunlu 1 hasar vurdu.`,
+          "hit"
+        );
+        this.onVisualEvent({
+          type: "announce",
+          text: `${G.names[me]} → ${G.names[target]} (Kışkırt: zorunlu 1 hasar!)`,
+          cid: "kiskirt",
+          tone: "hit",
+        });
+        await this.applyHit(me, 1, target, true, "kiskirt");
+        if (!this.G || this.G !== G) return;
+      } else if (target !== G.human) {
+        if (this.botShouldProvokeDamage(target, me)) {
+          this.log(
+            `😤 ${G.names[me]}, ${G.names[target]}'yi Kışkırttı! ${G.names[target]} 1 hasar vurmayı seçti.`,
+            "hit"
+          );
+          this.onVisualEvent({
+            type: "announce",
+            text: `${G.names[target]} kışkırtıldı ve ${G.names[me]}'ye 1 hasar vurdu!`,
+            cid: "kiskirt",
+            tone: "hit",
+          });
+          await this.applyHit(me, 1, target, true, "kiskirt");
+          if (!this.G || this.G !== G) return;
+        } else {
+          const picked = this.pickTwoWorstCardIndices(G.hand[target]);
+          this.applyProvokeDiscard(target, me, picked);
+        }
+      } else {
+        G.pendingProvoke = {
+          id: `provoke_${Date.now()}_${++this.provokeSeq}`,
+          caster: me,
+          casterName: G.names[me],
+          target,
+          targetName: G.names[target],
+          canDiscard: true,
+          expiresAt: Date.now() + PROVOKE_TIMEOUT_MS,
+        };
+        let resolveWaiter!: () => void;
+        const promise = new Promise<void>((res) => {
+          resolveWaiter = res;
+        });
+        this.provokeWaiter = { promise, resolve: resolveWaiter };
+        this.log(`😤 ${G.names[me]}, ${G.names[target]}'yi Kışkırttı! Seçim bekleniyor...`);
+        this.onVisualEvent({
+          type: "announce",
+          text: `${G.names[me]} seni Kışkırttı! 1 hasar vur veya 2 kart at.`,
+          cid: "kiskirt",
+          tone: "hit",
+        });
+      }
     }
 
     this.cleanupSlots();
@@ -1465,7 +1892,18 @@ export class SoloEngine {
 
   discardCard(index: number) {
     const G = this.G;
-    if (!G || !G.awaitingDiscard || G.cur !== G.human) return;
+    if (
+      !G ||
+      !G.awaitingDiscard ||
+      G.busy ||
+      G.pendingDiscover ||
+      G.pendingIllusion ||
+      G.pendingScavenge ||
+      G.pendingProvoke ||
+      this.pendingReact ||
+      G.cur !== G.human
+    )
+      return;
     if (index < 0 || index >= G.hand[G.human].length) return;
     const [cid] = G.hand[G.human].splice(index, 1);
     G.discard.push(cid);
@@ -1488,15 +1926,28 @@ export class SoloEngine {
 
   finishTurn() {
     const G = this.G;
-    if (!G || G.winner !== null || G.busy || G.heroPickPhase || G.pendingDiscover || G.pendingIllusion)
+    if (
+      !G ||
+      G.winner !== null ||
+      G.busy ||
+      G.heroPickPhase ||
+      G.pendingDiscover ||
+      G.pendingIllusion ||
+      G.pendingScavenge ||
+      G.pendingProvoke ||
+      this.pendingReact
+    )
       return;
     const me = G.cur;
 
     if (!G.istifciBonusChecked) {
       G.istifciBonusChecked = true;
-      if (G.heroId[me] === "istifci" && (!G.usedStatus || !G.usedAction)) {
+      if (G.heroId[me] === "istifci" && (!G.usedStatus || !G.usedAction) && G.heroCharges[me] > 0) {
+        G.heroCharges[me] -= 1;
         this.drawCards(me, 1);
-        this.log(`🎒 ${G.names[me]} (İstifçi) kullanmadığı hak için +1 kart çekti.`);
+        this.log(
+          `🎒 ${G.names[me]} (İstifçi) kullanmadığı hak için +1 kart çekti (kalan: ${G.heroCharges[me]}).`
+        );
         if (this.checkEnd()) return;
       }
     }
@@ -1568,6 +2019,11 @@ export class SoloEngine {
         else if (k.id === "fedai")
           c += ((k.strong ? 0.5 : 0.25) + 0.1 * (this.cfg.maxHp - v.hp[k.target!])) * m;
         else if (k.id === "kefil") c += 0.4 * m;
+        else if (k.id === "ikiz") {
+          const tHp =
+            k.target !== null && k.target >= 0 && k.target < v.n ? v.hp[k.target] : this.cfg.maxHp;
+          c += ((k.strong ? 0.52 : 0.30) + 0.08 * (this.cfg.maxHp - tHp)) * m;
+        } else if (k.id === "bumerang") c += (k.strong ? 0.55 : 0.32) * m;
         else if (k.id === "vadeli_cekim") c += (k.strong ? 0.22 : 0.15) * m;
         c -= 0.03;
       }
@@ -1642,6 +2098,17 @@ export class SoloEngine {
       }
     }
     v.hp[target] -= amt;
+    if (amt > 0) {
+      for (let off = 1; off < n; off++) {
+        const k = (target + off) % n;
+        const c = v.slot[k];
+        if (c && c.id === "ikiz" && this.isActive(c) && c.target === target) {
+          c.spent = true;
+          const dmgIkiz = c.strong ? amt : 1;
+          this.dryHit(v, k, dmgIkiz, null, false);
+        }
+      }
+    }
   }
 
   private dryPlay(v: SimView, me: number, cid: CardId | "_clear_slot", arg: any) {
@@ -1661,13 +2128,28 @@ export class SoloEngine {
       }
       return;
     }
-    if (cid === "hasar") this.dryHit(v, arg, 2, me, true);
-    else if (cid === "cifte_hasar") this.dryHit(v, arg, 3, me, true);
-    else if (cid === "toplu_hasar") {
-      for (let off = 0; off < v.n; off++)
-        this.dryHit(v, (me + off) % v.n, this.cfg.dmgToplu, me, false);
-    } else if (cid === "sifa") v.hp[arg] = Math.min(this.cfg.maxHp, v.hp[arg] + 1);
-    else if (cid === "yok_et" && v.slot[arg]) v.slot[arg]!.spent = true;
+    if (cid === "hasar" || cid === "cifte_hasar" || cid === "toplu_hasar") {
+      const bc = v.slot[me];
+      let bumDmg = 0;
+      if (bc && bc.id === "bumerang" && this.isActive(bc)) {
+        bc.spent = true;
+        bumDmg = bc.strong ? 2 : 1;
+      }
+      if (cid === "hasar") this.dryHit(v, arg, 2, me, true);
+      else if (cid === "cifte_hasar") this.dryHit(v, arg, 3, me, true);
+      else {
+        for (let off = 0; off < v.n; off++)
+          this.dryHit(v, (me + off) % v.n, this.cfg.dmgToplu, me, false);
+      }
+      if (bumDmg > 0) this.dryHit(v, me, bumDmg, null, false);
+    } else if (cid === "sifa") {
+      v.hp[arg] = Math.min(this.cfg.maxHp, v.hp[arg] + 1);
+      const bc = v.slot[me];
+      if (bc && bc.id === "bumerang" && this.isActive(bc) && bc.strong) {
+        bc.spent = true;
+        v.hp[me] = Math.min(this.cfg.maxHp, v.hp[me] + 1);
+      }
+    } else if (cid === "yok_et" && v.slot[arg]) v.slot[arg]!.spent = true;
     else if (cid === "kaotik_donusum" && v.slot[arg]) v.slot[arg] = null;
     else if (cid === "takas") {
       const [i, j] = arg as [number, number];
@@ -1676,6 +2158,74 @@ export class SoloEngine {
       const old = [...v.slot];
       v.slot = old.map((_, i) => old[(i - 1 + v.n) % v.n]);
     } else if (cid === "sustur" && v.slot[arg]) v.slot[arg]!.mutedBy = me;
+    else if (cid === "sorgu") {
+      const sc = v.slot[arg.target];
+      if (sc && sc.id === arg.guess) {
+        sc.spent = true;
+        v.hp[arg.target] = Math.min(this.cfg.maxHp, v.hp[arg.target] + 1);
+      } else if (sc) {
+        v.hp[me] = Math.min(this.cfg.maxHp, v.hp[me] + 1);
+      }
+    } else if (cid === "kiskirt") {
+      const G = this.G;
+      if (!G || G.hand[arg].length < 2) {
+        this.dryHit(v, me, 1, arg, true);
+      } else {
+        const vDmg: SimView = {
+          n: v.n,
+          cur: v.cur,
+          hp: [...v.hp],
+          slot: v.slot.map((c) => this.cloneSlot(c)),
+          heroBarrier: [...v.heroBarrier],
+        };
+        this.dryHit(vDmg, me, 1, arg, true);
+        if (this.evalView(vDmg, arg) >= this.evalView(v, arg) - 0.075) {
+          this.dryHit(v, me, 1, arg, true);
+        }
+      }
+    }
+  }
+
+  private pickSorguGuess(me: number, target: number): CardId {
+    const G = this.G!;
+    const c = G.slot[target]!;
+    if (this.seenBy(c, me)) return c.id;
+    if (c.illusionOwner === me && c.illusionPair && c.illusionPair.length > 0) {
+      return c.illusionPair[Math.floor(Math.random() * c.illusionPair.length)];
+    }
+    const counts = new Map<CardId, number>();
+    for (const sid of STATUS_IDS) {
+      counts.set(sid, CARD_DEFS[sid].count);
+    }
+    for (const cid of G.discard) {
+      if (counts.has(cid)) counts.set(cid, Math.max(0, counts.get(cid)! - 1));
+    }
+    for (const cid of G.hand[me]) {
+      if (counts.has(cid)) counts.set(cid, Math.max(0, counts.get(cid)! - 1));
+    }
+    for (let p = 0; p < G.n; p++) {
+      const sc = G.slot[p];
+      if (sc && !sc.spent && this.seenBy(sc, me) && counts.has(sc.id)) {
+        counts.set(sc.id, Math.max(0, counts.get(sc.id)! - 1));
+      }
+    }
+    if (c.placer !== target && c.placer >= 0) {
+      for (const sid of STATUS_IDS) {
+        if (CARD_DEFS[sid].selfOnly) counts.set(sid, 0);
+      }
+    }
+    let bestWeight = -1;
+    let bestIds: CardId[] = [];
+    for (const [sid, w] of counts.entries()) {
+      if (w > bestWeight) {
+        bestWeight = w;
+        bestIds = [sid];
+      } else if (w === bestWeight) {
+        bestIds.push(sid);
+      }
+    }
+    if (bestIds.length === 0 || bestWeight <= 0) return "sahte";
+    return bestIds[Math.floor(Math.random() * bestIds.length)];
   }
 
   private pushActionCandidates(
@@ -1721,6 +2271,22 @@ export class SoloEngine {
     } else if (effCid === "hirsiz") {
       for (let p = 0; p < G.n; p++)
         if (p !== me && G.hand[p].length) cands.push({ cid: playCid, arg: p, bonus: 0.002 });
+    } else if (effCid === "sorgu") {
+      for (let p = 0; p < G.n; p++) {
+        const c = G.slot[p];
+        if (!c || c.visible) continue;
+        const guess = this.pickSorguGuess(me, p);
+        if (this.seenBy(c, me)) {
+          cands.push({ cid: playCid, arg: { target: p, guess }, bonus: 0 });
+        } else {
+          const bonus = G.hp[me] >= this.cfg.maxHp ? 0.004 : -0.015;
+          cands.push({ cid: playCid, arg: { target: p, guess }, bonus });
+        }
+      }
+    } else if (effCid === "kiskirt") {
+      for (let p = 0; p < G.n; p++) {
+        if (p !== me) cands.push({ cid: playCid, arg: p, bonus: 0.002 });
+      }
     }
   }
 
@@ -1950,6 +2516,23 @@ export class SoloEngine {
             didHero = this.executeHeroSkill(me, lowIdx);
           }
         }
+      } else if (hid === "copcu" && G.heroCharges[me] > 0 && G.discard.length > 0) {
+        const opts = G.discard.slice(-3).reverse();
+        let bestIdx = 0;
+        let bestRank = -1;
+        for (let i = 0; i < opts.length; i++) {
+          const r = DISCARD_ORDER.indexOf(opts[i]);
+          if (r > bestRank) {
+            bestRank = r;
+            bestIdx = i;
+          }
+        }
+        const minCard: CardId = G.hand[me].length <= 2 ? "kart_cek" : "tuzak";
+        const minRank = DISCARD_ORDER.indexOf(minCard);
+        if (isEasy ? Math.random() < 0.6 : bestRank >= minRank) {
+          const pickIdx = isEasy ? Math.floor(Math.random() * opts.length) : bestIdx;
+          didHero = this.executeHeroSkill(me, pickIdx);
+        }
       }
       if (didHero) {
         await this.waitPauseAware(1450);
@@ -1969,6 +2552,10 @@ export class SoloEngine {
     if (ac) {
       await this.executePlay(me, ac.cid, ac.arg);
       if (!this.G || this.G !== G || G.winner !== null) return;
+      if (this.provokeWaiter) {
+        await this.provokeWaiter.promise;
+        if (!this.G || this.G !== G || G.winner !== null) return;
+      }
     }
 
     // Doktor bot: if damaged and has charges, heal + take a second action!
@@ -1990,6 +2577,56 @@ export class SoloEngine {
         if (ac2) {
           await this.executePlay(me, ac2.cid, ac2.arg);
           if (!this.G || this.G !== G || G.winner !== null) return;
+          if (this.provokeWaiter) {
+            await this.provokeWaiter.promise;
+            if (!this.G || this.G !== G || G.winner !== null) return;
+          }
+        }
+      }
+    }
+
+    // Diplomat bot: post-play slot swap evaluation
+    if (
+      this.cfg.heroesEnabled &&
+      hid === "diplomat" &&
+      G.heroCharges[me] > 0 &&
+      !G.heroUsedThisTurn[me] &&
+      G.slot.some(Boolean)
+    ) {
+      if (isEasy) {
+        if (Math.random() < 0.5) {
+          const pairs: [number, number][] = [];
+          for (let i = 0; i < G.n; i++) {
+            for (let j = i + 1; j < G.n; j++) {
+              if (G.slot[i] || G.slot[j]) pairs.push([i, j]);
+            }
+          }
+          if (pairs.length > 0) {
+            const pick = pairs[Math.floor(Math.random() * pairs.length)];
+            didHero = this.executeHeroSkill(me, pick);
+          }
+        }
+      } else {
+        const base = this.evalView(this.makeView(me), me);
+        let bestSc = -Infinity;
+        let bestPairs: [number, number][] = [];
+        for (let i = 0; i < G.n; i++) {
+          for (let j = i + 1; j < G.n; j++) {
+            if (!G.slot[i] && !G.slot[j]) continue;
+            const v = this.makeView(me);
+            [v.slot[i], v.slot[j]] = [v.slot[j], v.slot[i]];
+            const sc = this.evalView(v, me);
+            if (sc > bestSc + 1e-6) {
+              bestSc = sc;
+              bestPairs = [[i, j]];
+            } else if (sc >= bestSc - 1e-6) {
+              bestPairs.push([i, j]);
+            }
+          }
+        }
+        if (bestPairs.length > 0 && bestSc > base + 0.035) {
+          const pick = bestPairs[Math.floor(Math.random() * bestPairs.length)];
+          didHero = this.executeHeroSkill(me, pick);
         }
       }
     }
@@ -2073,6 +2710,22 @@ export class SoloEngine {
           ? {
               seat: G.pendingIllusion.seat,
               options: G.pendingIllusion.seat === mySeat ? [...G.pendingIllusion.options] : [],
+            }
+          : null,
+        pendingScavenge:
+          G.pendingScavenge && G.pendingScavenge.seat === mySeat
+            ? { seat: G.pendingScavenge.seat, options: [...G.pendingScavenge.options] }
+            : null,
+        pendingProvoke: G.pendingProvoke
+          ? {
+              id: G.pendingProvoke.id,
+              caster: G.pendingProvoke.caster,
+              casterName: G.pendingProvoke.casterName,
+              target: G.pendingProvoke.target,
+              targetName: G.pendingProvoke.targetName,
+              forMe: G.pendingProvoke.target === mySeat,
+              canDiscard: G.pendingProvoke.canDiscard,
+              expiresAt: G.pendingProvoke.expiresAt,
             }
           : null,
         pendingReact: this.serializePendingReact(mySeat),
